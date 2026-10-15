@@ -49,6 +49,7 @@ model Pin {
   repinOf  Pin?       @relation("repin", fields: [repinOfId], references: [id])
   repinOfId String?
   repins   Pin[]      @relation("repin")
+  reportsCount Int    @default(0)
 
   @@unique([authorId, repinOfId])
   boards   BoardPin[]
@@ -145,6 +146,8 @@ model Comment {
 
   pin  Pin  @relation(fields: [pinId], references: [id], onDelete: Cascade)
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, pinId])
 }
 
 enum ReportStatus {
@@ -163,4 +166,6 @@ model Report {
 
   pin  Pin  @relation(fields: [pinId], references: [id], onDelete: Cascade)
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, pinId])
 }

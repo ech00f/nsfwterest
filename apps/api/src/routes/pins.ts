@@ -104,6 +104,8 @@ export const PIN_INCLUDE = {
 }
 
 export const PAGE = 30
+// пин с таким числом жалоб исчезает из лент и поиска (деталька остаётся доступной)
+export const HIDE_THRESHOLD = 5
 
 export const pinRoutes: FastifyPluginAsync = async (app) => {
   await mkdir(PIN_DIR, { recursive: true })
@@ -161,15 +163,13 @@ export const pinRoutes: FastifyPluginAsync = async (app) => {
     }
 
     const cursor = parseCursor(cursorRaw)
-    const baseWhere =
-      tab === 'following'
-        ? {
-            author: { followers: { some: { followerId: req.user.sub } } },
-            ...(cursor ? afterCursor(cursor) : {}),
-          }
-        : cursor
-          ? afterCursor(cursor)
-          : {}
+    const baseWhere = {
+      reportsCount: { lt: HIDE_THRESHOLD },
+      ...(tab === 'following'
+        ? { author: { followers: { some: { followerId: req.user.sub } } } }
+        : {}),
+      ...(cursor ? afterCursor(cursor) : {}),
+    }
 
     const rows = await prisma.pin.findMany({
       where: baseWhere,
@@ -389,6 +389,29 @@ export const pinRoutes: FastifyPluginAsync = async (app) => {
         username: c.user.username,
       })),
     }
+  })
+
+  app.post('/pins/:id/report', { preHandler: [app.authenticate] }, async (req, reply) => {
+    if (!rateLimit(`report:${req.user.sub}`, 10, 3_600_000))
+      return reply.code(429).send({ error: 'rate_limited' })
+    const { id } = req.params as { id: string }
+    const body = (req.body ?? {}) as { reason?: string }
+    const reason = (body.reason ?? '').trim().slice(0, 200)
+
+    const pin = await prisma.pin.findUnique({ where: { id } })
+    if (!pin) return reply.code(404).send({ error: 'not_found' })
+
+    try {
+      await prisma.report.create({ data: { pinId: id, userId: req.user.sub, reason } })
+    } catch (e) {
+      if ((e as { code?: string }).code === 'P2002')
+        return reply.code(409).send({ error: 'already_reported' })
+      throw e
+    }
+    // 5 жалоб от разных пользователей — пин уходит из лент и поиска
+    await prisma.pin.update({ where: { id }, data: { reportsCount: { increment: 1 } } })
+    const reports = await prisma.pin.findUnique({ where: { id }, select: { reportsCount: true } })
+    return reply.code(201).send({ reported: true, reportsCount: reports?.reportsCount ?? 1 })
   })
 
   app.post('/pins/:id/comments', { preHandler: [app.authenticate] }, async (req, reply) => {

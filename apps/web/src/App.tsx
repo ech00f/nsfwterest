@@ -9,6 +9,7 @@ import { Boards, BoardDetail } from './pages/Boards'
 import { Search } from './pages/Search'
 import { TopBar } from './components/TopBar'
 import { UploadModal } from './components/UploadModal'
+import { ErrorBoundary } from './components/ErrorBoundary'
 import { useRoute } from './router'
 
 export function App() {
@@ -59,6 +60,17 @@ function Shell({ user, onLogout }: { user: PublicUser; onLogout: () => void }) {
     localStorage.setItem('nsfw_safe', safeMode ? '1' : '0')
   }, [safeMode])
 
+  // заголовок вкладки по маршруту
+  useEffect(() => {
+    document.title =
+      route.name === 'pin' ? 'nsfwterest · пин'
+      : route.name === 'user' ? 'nsfwterest · профиль'
+      : route.name === 'boards' ? 'nsfwterest · подборки'
+      : route.name === 'board' ? 'nsfwterest · подборка'
+      : route.name === 'search' ? 'nsfwterest · поиск'
+      : 'nsfwterest'
+  }, [route])
+
   return (
     <div className="app">
       <TopBar
@@ -69,12 +81,14 @@ function Shell({ user, onLogout }: { user: PublicUser; onLogout: () => void }) {
         onLogout={onLogout}
       />
 
-      {route.name === 'feed' && <Feed user={user} safeMode={safeMode} reloadKey={reloadKey} />}
-      {route.name === 'pin' && <Closeup id={route.id} user={user} />}
-      {route.name === 'user' && <Profile username={route.username} />}
-      {route.name === 'boards' && <Boards />}
-      {route.name === 'board' && <BoardDetail id={route.id} />}
-      {route.name === 'search' && <Search q={route.q} tag={route.tag} safeMode={safeMode} />}
+      <ErrorBoundary>
+        {route.name === 'feed' && <Feed user={user} safeMode={safeMode} reloadKey={reloadKey} />}
+        {route.name === 'pin' && <Closeup id={route.id} user={user} />}
+        {route.name === 'user' && <Profile username={route.username} />}
+        {route.name === 'boards' && <Boards />}
+        {route.name === 'board' && <BoardDetail id={route.id} />}
+        {route.name === 'search' && <Search q={route.q} tag={route.tag} safeMode={safeMode} />}
+      </ErrorBoundary>
 
       {uploadOpen && (
         <UploadModal

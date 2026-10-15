@@ -56,6 +56,7 @@ function matchClause(query: string, tagSlug: string) {
     (${query} = '' OR to_tsvector('russian',
         coalesce(p."title", '') || ' ' || coalesce(p."description", '') || ' ' || coalesce(tt."tags", '')
       ) @@ websearch_to_tsquery('russian', ${query}))
+    AND p."reportsCount" < 5
     AND (${tagSlug} = '' OR EXISTS (
       SELECT 1 FROM "PinTag" pt2 JOIN "Tag" t2 ON t2."id" = pt2."tagId"
       WHERE pt2."pinId" = p."id" AND t2."slug" = ${tagSlug}))

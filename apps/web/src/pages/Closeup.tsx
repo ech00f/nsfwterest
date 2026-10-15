@@ -28,18 +28,23 @@ export function Closeup({ id, user }: { id: string; user: PublicUser }) {
   const [isFollowing, setIsFollowing] = useState(false)
   const [commentDraft, setCommentDraft] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [reported, setReported] = useState(false)
 
   useEffect(() => {
     setPin(null)
     setComments([])
     setRevealed(false)
     setRepinned(false)
-    api<{ pin: PinDetail }>(`/pins/${id}`)
-      .then((r) => {
-        setPin(r.pin)
-        return api<{ isFollowing: boolean }>(`/users/${r.pin.author.username}`)
+    // один заход: пин+подписка параллельно, комменты независимо
+    const pinReq = api<{ pin: PinDetail }>(`/pins/${id}`)
+    Promise.all([
+      pinReq,
+      pinReq.then((r) => api<{ isFollowing: boolean }>(`/users/${r.pin.author.username}`)),
+    ])
+      .then(([pr, fr]) => {
+        setPin(pr.pin)
+        setIsFollowing(fr.isFollowing)
       })
-      .then((r) => setIsFollowing(r.isFollowing))
       .catch(() => setError('пин не найден'))
     api<{ comments: Comment[] }>(`/pins/${id}/comments`)
       .then((r) => setComments(r.comments))
@@ -94,6 +99,23 @@ export function Closeup({ id, user }: { id: string; user: PublicUser }) {
         }
       } else {
         setError('не получилось репинуть')
+      }
+    }
+  }
+
+  async function report() {
+    if (!pin || reported) return
+    try {
+      await api(`/pins/${pin.id}/report`, { method: 'POST', body: { reason: '' } })
+      setReported(true)
+      setError(null)
+    } catch (err) {
+      if (err instanceof ApiError && err.code === 'already_reported') {
+        setReported(true)
+      } else if (err instanceof ApiError && err.code === 'rate_limited') {
+        setError('слишком много жалоб — подожди')
+      } else {
+        setError('жалоба не отправилась')
       }
     }
   }
@@ -184,6 +206,15 @@ export function Closeup({ id, user }: { id: string; user: PublicUser }) {
             <button className="btn" onClick={repin} disabled={repinned || mine}>
               {repinned ? 'репинут' : 'репин'}
             </button>
+            {!mine && (
+              <button
+                className="btn btn--ghost closeup__report"
+                onClick={report}
+                disabled={reported}
+              >
+                {reported ? 'жалоба отправлена' : 'пожаловаться'}
+              </button>
+            )}
           </div>
 
           {pin.title && <h2 className="closeup__title">{pin.title}</h2>}

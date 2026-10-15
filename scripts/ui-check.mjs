@@ -80,6 +80,10 @@ else {
   }
 
   // коммент
+  if (!(await page.$('.comment__form .input'))) {
+    console.log('!! форма коммента не найдена. url:', await page.evaluate(() => location.hash))
+    console.log('текст страницы:', await page.evaluate(() => document.body.innerText.slice(0, 300).replace(/\n/g, ' | ')))
+  }
   await page.type('.comment__form .input', 'проверка кнопок')
   await page.click('.comment__form .btn')
   await new Promise(r => setTimeout(r, 800))

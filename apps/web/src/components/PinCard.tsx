@@ -14,7 +14,8 @@ export function PinCard({ pin, safeMode, index }: { pin: Pin; safeMode: boolean;
             className={hidden ? 'pin__img pin__img--blurred' : 'pin__img'}
             src={pin.thumbPath}
             alt={pin.title ?? ''}
-            loading={index < 12 ? 'eager' : 'lazy'}
+            loading={index < 12 ? "eager" : "lazy"}
+            decoding="async"
           />
           {hidden && (
             <span className="pin__veil">
