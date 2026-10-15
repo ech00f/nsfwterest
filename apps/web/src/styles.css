@@ -1,0 +1,352 @@
+/* nsfwterest — design system
+   принципы: нет ховеров, нет скруглений, нет градиентов, нет теней-облаков.
+   состояние элементов показывается через :active и :focus-visible.
+   язык: жёсткие рамки, моноширинные подписи, editorial-сетка. */
+
+:root {
+  --bg: #0d0d0f;
+  --panel: #131316;
+  --line: #26262c;
+  --line-strong: #3a3a42;
+  --text: #e9e6df;
+  --muted: #8b887f;
+  --accent: #e5484d;
+  --accent-ink: #16060a;
+  --mono: ui-monospace, 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace;
+  --serif: 'Iowan Old Style', Georgia, 'Times New Roman', serif;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--serif);
+  font-size: 16px;
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+}
+::-webkit-scrollbar-track {
+  background: var(--bg);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--line);
+}
+
+.mono {
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+input {
+  font: inherit;
+  color: inherit;
+}
+input:disabled {
+  cursor: default;
+}
+
+/* единственные «эффекты» в системе: нажатие и фокус с клавиатуры */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+:focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* ---------- кнопки ---------- */
+
+.btn {
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  border: 1px solid var(--line-strong);
+  padding: 12px 20px;
+  color: var(--text);
+}
+.btn:active {
+  transform: translate(1px, 1px);
+}
+.btn:disabled {
+  color: var(--muted);
+}
+.btn--primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+.btn--ghost {
+  color: var(--muted);
+}
+.btn--wide {
+  width: 100%;
+}
+
+/* ---------- лендинг ---------- */
+
+.landing {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.landing__top,
+.landing__foot {
+  display: flex;
+  justify-content: space-between;
+  padding: 16px 24px;
+  color: var(--muted);
+}
+.landing__top {
+  border-bottom: 1px solid var(--line);
+}
+.landing__foot {
+  border-top: 1px solid var(--line);
+}
+
+.landing__main {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1.2fr 0.8fr;
+  gap: 64px;
+  align-content: center;
+  padding: 64px 48px;
+  max-width: 1280px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.brand {
+  font-weight: 700;
+  font-size: clamp(64px, 10vw, 140px);
+  line-height: 0.88;
+  letter-spacing: -0.02em;
+}
+.brand__accent {
+  color: var(--accent);
+}
+
+.tagline {
+  margin-top: 32px;
+  color: var(--muted);
+  line-height: 2;
+  max-width: 48ch;
+}
+
+.landing__panel {
+  border: 1px solid var(--line);
+  background: var(--panel);
+  padding: 32px;
+  height: fit-content;
+}
+
+.tabs {
+  display: flex;
+  gap: 24px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 28px;
+}
+.tab {
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  padding: 12px 0;
+  margin-bottom: -1px;
+  color: var(--muted);
+  border-bottom: 1px solid transparent;
+}
+.tab--on {
+  color: var(--text);
+  border-bottom-color: var(--accent);
+}
+
+.field {
+  display: block;
+  margin-bottom: 20px;
+}
+.field__label {
+  display: block;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+.input {
+  width: 100%;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  padding: 12px 14px;
+  font-family: var(--mono);
+  font-size: 14px;
+}
+.input:focus {
+  border-color: var(--accent);
+  outline: none;
+}
+
+.form__error {
+  color: var(--accent);
+  margin-bottom: 16px;
+}
+
+.panel__note {
+  margin-top: 24px;
+  color: var(--muted);
+  line-height: 2;
+}
+
+@media (max-width: 900px) {
+  .landing__main {
+    grid-template-columns: 1fr;
+    gap: 48px;
+    padding: 48px 24px;
+  }
+}
+
+/* ---------- app shell ---------- */
+
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 14px 24px;
+  border-bottom: 1px solid var(--line);
+  position: sticky;
+  top: 0;
+  background: var(--bg);
+  z-index: 10;
+}
+.topbar__logo {
+  font-weight: 700;
+  font-size: 20px;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+  color: var(--text);
+}
+.topbar__logo span {
+  color: var(--accent);
+}
+.topbar__search {
+  flex: 1;
+  max-width: 480px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  padding: 10px 14px;
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+.topbar__safe {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  color: var(--muted);
+  cursor: pointer;
+}
+.topbar__user {
+  color: var(--muted);
+  margin-left: auto;
+}
+
+.grid-area {
+  min-height: calc(100vh - 57px);
+}
+
+.masonry {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 32px 24px;
+  columns: 4 220px;
+  column-gap: 16px;
+}
+.masonry__cell {
+  break-inside: avoid;
+  margin-bottom: 16px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+}
+.masonry__cell img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* ---------- пустая лента ---------- */
+
+.empty {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 64px 24px;
+}
+.empty__head .mono {
+  color: var(--muted);
+}
+.empty__title {
+  font-size: clamp(48px, 7vw, 96px);
+  line-height: 0.92;
+  letter-spacing: -0.02em;
+  margin: 20px 0;
+}
+.empty__note {
+  line-height: 2;
+  max-width: 60ch;
+}
+
+.empty__cells {
+  margin-top: 64px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1px;
+  background: var(--line);
+  border: 1px solid var(--line);
+}
+.empty__cell {
+  aspect-ratio: 3 / 4;
+  background: var(--bg);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  color: var(--muted);
+}
+.empty__cell:nth-child(even) {
+  background: var(--panel);
+}
+
+@media (max-width: 700px) {
+  .empty__cells {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .topbar__search {
+    display: none;
+  }
+}

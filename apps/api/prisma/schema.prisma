@@ -1,0 +1,161 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  username     String   @unique
+  email        String   @unique
+  passwordHash String
+  avatarUrl    String?
+  bio          String?
+  createdAt    DateTime @default(now())
+
+  pins      Pin[]
+  boards    Board[]
+  comments  Comment[]
+  likes     Like[]
+  saves     Save[]
+  reports   Report[]
+  followers Follow[] @relation("followee")
+  following Follow[] @relation("follower")
+}
+
+enum PinKind {
+  IMAGE
+  GIF
+  VIDEO
+}
+
+model Pin {
+  id          String   @id @default(cuid())
+  authorId    String
+  mediaPath   String
+  thumbPath   String
+  width       Int
+  height      Int
+  kind        PinKind  @default(IMAGE)
+  title       String?
+  description String?
+  isSensitive Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  author   User       @relation(fields: [authorId], references: [id])
+  boards   BoardPin[]
+  tags     PinTag[]
+  likes    Like[]
+  saves    Save[]
+  comments Comment[]
+  reports  Report[]
+
+  @@index([createdAt])
+}
+
+model Board {
+  id        String   @id @default(cuid())
+  ownerId   String
+  title     String
+  isPrivate Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  owner User       @relation(fields: [ownerId], references: [id])
+  pins  BoardPin[]
+
+  @@unique([ownerId, title])
+}
+
+model BoardPin {
+  boardId String
+  pinId   String
+  addedAt DateTime @default(now())
+
+  board Board @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  pin   Pin   @relation(fields: [pinId], references: [id], onDelete: Cascade)
+
+  @@id([boardId, pinId])
+}
+
+model Tag {
+  id    String @id @default(cuid())
+  slug  String @unique
+  label String
+
+  pins PinTag[]
+}
+
+model PinTag {
+  pinId String
+  tagId String
+
+  pin Pin @relation(fields: [pinId], references: [id], onDelete: Cascade)
+  tag Tag @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([pinId, tagId])
+}
+
+model Like {
+  userId    String
+  pinId     String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  pin  Pin  @relation(fields: [pinId], references: [id], onDelete: Cascade)
+
+  @@id([userId, pinId])
+}
+
+model Save {
+  userId    String
+  pinId     String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  pin  Pin  @relation(fields: [pinId], references: [id], onDelete: Cascade)
+
+  @@id([userId, pinId])
+}
+
+model Follow {
+  followerId String
+  followeeId String
+  createdAt  DateTime @default(now())
+
+  follower User @relation("follower", fields: [followerId], references: [id], onDelete: Cascade)
+  followee User @relation("followee", fields: [followeeId], references: [id], onDelete: Cascade)
+
+  @@id([followerId, followeeId])
+}
+
+model Comment {
+  id        String   @id @default(cuid())
+  pinId     String
+  userId    String
+  body      String
+  createdAt DateTime @default(now())
+
+  pin  Pin  @relation(fields: [pinId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+enum ReportStatus {
+  OPEN
+  HIDDEN
+  DISMISSED
+}
+
+model Report {
+  id        String       @id @default(cuid())
+  pinId     String
+  userId    String
+  reason    String
+  status    ReportStatus @default(OPEN)
+  createdAt DateTime     @default(now())
+
+  pin  Pin  @relation(fields: [pinId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}

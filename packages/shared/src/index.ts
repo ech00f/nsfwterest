@@ -1,0 +1,22 @@
+export interface PublicUser {
+  id: string
+  username: string
+  createdAt: string
+}
+
+export interface Pin {
+  id: string
+  title: string | null
+  thumbPath: string
+  width: number
+  height: number
+  kind: "IMAGE" | "GIF" | "VIDEO"
+  isSensitive: boolean
+  createdAt: string
+  author: { id: string; username: string }
+}
+
+export interface FeedResponse {
+  pins: Pin[]
+  nextCursor: string | null
+}
