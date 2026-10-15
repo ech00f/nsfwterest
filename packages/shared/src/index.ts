@@ -14,9 +14,17 @@ export interface Pin {
   isSensitive: boolean
   createdAt: string
   author: { id: string; username: string }
+  likes?: number
+  tags?: { slug: string; label: string }[]
 }
 
 export interface FeedResponse {
   pins: Pin[]
   nextCursor: string | null
+}
+
+export interface AuthResponse {
+  token: string
+  user: PublicUser
+  mnemonic?: string
 }

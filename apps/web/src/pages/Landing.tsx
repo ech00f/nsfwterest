@@ -1,20 +1,25 @@
 import { useState, type FormEvent } from 'react'
 import { api, ApiError } from '../api'
-import type { PublicUser } from '@nsfwterest/shared'
+import type { AuthResponse, PublicUser } from '@nsfwterest/shared'
 
 type Mode = 'login' | 'register'
+type Phase = 'form' | 'seed'
 
 const errorText: Record<string, string> = {
-  taken: 'почта или ник уже заняты',
-  invalid_credentials: 'неверная почта или пароль',
-  bad_request: 'проверь поля: ник 3–24 символа [a-z0-9_], пароль 8+',
-  error: 'сервер подавился. попробуй ещё раз',
+  taken: 'этот ник уже занят',
+  invalid_credentials: 'ник или фраза неверны',
+  bad_request: 'ник: 3–24 символа — латиница, цифры, знак подчёркивания',
+  network: 'нет связи с сервером',
+  error: 'ошибка сервера, попробуйте ещё раз',
 }
 
 export function Landing({ onAuthed }: { onAuthed: (token: string, user: PublicUser) => void }) {
   const [mode, setMode] = useState<Mode>('register')
+  const [phase, setPhase] = useState<Phase>('form')
+  const [seed, setSeed] = useState<{ mnemonic: string; token: string; user: PublicUser } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [copied, setCopied] = useState(false)
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -23,21 +28,19 @@ export function Landing({ onAuthed }: { onAuthed: (token: string, user: PublicUs
     const fd = new FormData(e.currentTarget)
     const body =
       mode === 'register'
-        ? {
-            username: String(fd.get('username') ?? ''),
-            email: String(fd.get('email') ?? ''),
-            password: String(fd.get('password') ?? ''),
-          }
+        ? { username: String(fd.get('username') ?? '').trim() }
         : {
-            email: String(fd.get('email') ?? ''),
-            password: String(fd.get('password') ?? ''),
+            username: String(fd.get('username') ?? '').trim(),
+            mnemonic: String(fd.get('mnemonic') ?? ''),
           }
     try {
-      const r = await api<{ token: string; user: PublicUser }>(`/auth/${mode}`, {
-        method: 'POST',
-        body,
-      })
-      onAuthed(r.token, r.user)
+      const r = await api<AuthResponse>(`/auth/${mode}`, { method: 'POST', body })
+      if (r.mnemonic) {
+        setSeed({ mnemonic: r.mnemonic, token: r.token, user: r.user })
+        setPhase('seed')
+      } else {
+        onAuthed(r.token, r.user)
+      }
     } catch (err) {
       const code = err instanceof ApiError ? err.code : 'error'
       setError(errorText[code] ?? errorText.error)
@@ -45,11 +48,58 @@ export function Landing({ onAuthed }: { onAuthed: (token: string, user: PublicUs
     }
   }
 
+  async function copySeed() {
+    if (!seed) return
+    await navigator.clipboard.writeText(seed.mnemonic)
+    setCopied(true)
+    setTimeout(() => setCopied(false), 2000)
+  }
+
+  if (phase === 'seed' && seed) {
+    const words = seed.mnemonic.split(' ')
+    return (
+      <div className="landing">
+        <header className="landing__top">
+          <span className="mono">nsfwterest</span>
+          <span className="mono">18+</span>
+        </header>
+        <main className="landing__main landing__main--narrow">
+          <section className="landing__panel landing__panel--wide">
+            <p className="mono seed__label">фраза-сид для @{seed.user.username}</p>
+            <div className="seed__grid">
+              {words.map((w, i) => (
+                <div className="seed__word" key={i}>
+                  <span className="mono seed__num">{String(i + 1).padStart(2, '0')}</span>
+                  <span className="seed__text">{w}</span>
+                </div>
+              ))}
+            </div>
+            <p className="mono seed__warn">
+              запишите эти 12 слов и храните вне этого устройства. фраза — единственный ключ от
+              аккаунта: без неё вход невозможен, восстановления нет.
+            </p>
+            <div className="seed__actions">
+              <button className="btn btn--ghost" onClick={copySeed}>
+                {copied ? 'скопировано' : 'скопировать'}
+              </button>
+              <button
+                className="btn btn--primary"
+                onClick={() => onAuthed(seed.token, seed.user)}
+              >
+                я записал фразу — в ленту
+              </button>
+            </div>
+          </section>
+        </main>
+      </div>
+    )
+  }
+
   return (
     <div className="landing">
       <header className="landing__top">
-        <span className="mono">private build // v0.1</span>
-        <span className="mono">18+ // no softeners</span>
+        <span className="mono">nsfwterest</span>
+        <span className="mono">18+</span>
       </header>
 
       <main className="landing__main">
@@ -59,11 +109,16 @@ export function Landing({ onAuthed }: { onAuthed: (token: string, user: PublicUs
             <br />
             TEREST
           </h1>
-          <p className="mono tagline">
-            без ховеров. без цензуры. без сторителлеров.
-            <br />
-            аккаунт — ключ от ленты. без него здесь только стены.
+          <p className="landing__lede">
+            Визуальный пинборд для взрослого контента. Собирайте находки в борды, находите новое по
+            тегам и подписывайтесь на авторов, чей вкус вам близок. Всё сохранённое приватно по
+            умолчанию — публичным становится только то, что вы сами решили показать.
           </p>
+          <ul className="mono landing__features">
+            <li>борды приватны по умолчанию</li>
+            <li>вход по фразе-сиду — почта не нужна</li>
+            <li>sensitive-разметка и safe mode</li>
+          </ul>
         </section>
 
         <section className="landing__panel">
@@ -83,35 +138,31 @@ export function Landing({ onAuthed }: { onAuthed: (token: string, user: PublicUs
           </div>
 
           <form className="form" onSubmit={submit}>
-            {mode === 'register' && (
+            <label className="field">
+              <span className="mono field__label">ник</span>
+              <input
+                name="username"
+                className="input"
+                autoComplete="username"
+                required
+                minLength={3}
+                maxLength={24}
+                pattern="[a-z0-9_]+"
+              />
+            </label>
+
+            {mode === 'login' && (
               <label className="field">
-                <span className="mono field__label">ник [a-z0-9_]</span>
-                <input
-                  name="username"
-                  className="input"
-                  autoComplete="username"
+                <span className="mono field__label">фраза-сид [12 слов]</span>
+                <textarea
+                  name="mnemonic"
+                  className="input input--area"
+                  rows={2}
                   required
-                  minLength={3}
-                  maxLength={24}
-                  pattern="[a-z0-9_]+"
+                  placeholder="слово слово слово …"
                 />
               </label>
             )}
-            <label className="field">
-              <span className="mono field__label">почта</span>
-              <input name="email" type="email" className="input" autoComplete="email" required />
-            </label>
-            <label className="field">
-              <span className="mono field__label">пароль [8+]</span>
-              <input
-                name="password"
-                type="password"
-                className="input"
-                autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
-                required
-                minLength={8}
-              />
-            </label>
 
             {error && <p className="mono form__error">{error}</p>}
 
@@ -120,13 +171,17 @@ export function Landing({ onAuthed }: { onAuthed: (token: string, user: PublicUs
             </button>
           </form>
 
-          <p className="mono panel__note">контент скрыт, пока нет аккаунта. это вся анкета.</p>
+          <p className="mono panel__note">
+            {mode === 'register'
+              ? 'аккаунт — это ник и фраза из 12 слов. фраза показывается один раз: сохраните её, восстановления нет.'
+              : 'нет аккаунта — создайте: нужен только ник.'}
+          </p>
         </section>
       </main>
 
       <footer className="landing__foot">
-        <span className="mono">nsfwterest — 2025</span>
-        <span className="mono">сделано вручную. как и всё здесь.</span>
+        <span className="mono">© 2025 nsfwterest</span>
+        <span className="mono">18+ · продолжая, вы подтверждаете совершеннолетие</span>
       </footer>
     </div>
   )

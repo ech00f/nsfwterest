@@ -21,15 +21,25 @@ export class ApiError extends Error {
   }
 }
 
+async function request(path: string, init: RequestInit): Promise<Response> {
+  const headers = new Headers(init.headers)
+  if (authToken) headers.set('authorization', `Bearer ${authToken}`)
+  if (!(init.body instanceof FormData) && !headers.has('content-type'))
+    headers.set('content-type', 'application/json')
+  return fetch(BASE + path, { ...init, headers })
+}
+
 export async function api<T>(path: string, opts: { method?: string; body?: unknown } = {}): Promise<T> {
-  const res = await fetch(BASE + path, {
-    method: opts.method ?? 'GET',
-    headers: {
-      'content-type': 'application/json',
-      ...(authToken ? { authorization: `Bearer ${authToken}` } : {}),
-    },
-    body: opts.body ? JSON.stringify(opts.body) : undefined,
-  })
+  let res: Response
+  try {
+    res = await request(path, {
+      method: opts.method ?? 'GET',
+      body: opts.body ? JSON.stringify(opts.body) : undefined,
+    })
+  } catch {
+    // сеть рванула или vite-прокси не отвечает — это не «сервер подавился», а связи нет
+    throw new ApiError(0, 'network')
+  }
 
   if (res.status === 401) {
     setToken(null)
@@ -40,4 +50,25 @@ export async function api<T>(path: string, opts: { method?: string; body?: unkno
   const data = await res.json().catch(() => ({}))
   if (!res.ok) throw new ApiError(res.status, (data as { error?: string }).error ?? 'error')
   return data as T
+}
+
+export async function uploadPin(
+  file: File,
+  fields: { title: string; tags: string; isSensitive: boolean },
+): Promise<void> {
+  const fd = new FormData()
+  fd.append('media', file)
+  fd.append('title', fields.title)
+  fd.append('tags', fields.tags)
+  fd.append('isSensitive', String(fields.isSensitive))
+  const res = await request('/pins', { method: 'POST', body: fd })
+  if (res.status === 401) {
+    setToken(null)
+    window.dispatchEvent(new Event('auth:logout'))
+    throw new ApiError(401, 'unauthorized')
+  }
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}))
+    throw new ApiError(res.status, (data as { error?: string }).error ?? 'error')
+  }
 }

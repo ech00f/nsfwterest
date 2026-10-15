@@ -1,14 +1,43 @@
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify'
 import cors from '@fastify/cors'
+import cookie from '@fastify/cookie'
 import jwt from '@fastify/jwt'
+import multipart from '@fastify/multipart'
+import fastifyStatic from '@fastify/static'
+import path from 'node:path'
+import { mkdirSync } from 'node:fs'
 import { authRoutes } from './routes/auth'
 import { pinRoutes } from './routes/pins'
 import './types'
 
+const STORAGE_ROOT = path.resolve(process.cwd(), 'storage')
+mkdirSync(STORAGE_ROOT, { recursive: true })
+
 const app = Fastify({ logger: true })
 
 await app.register(cors, { origin: true })
+await app.register(cookie)
 await app.register(jwt, { secret: process.env.JWT_SECRET ?? 'dev-secret' })
+await app.register(multipart)
+await app.register(fastifyStatic, {
+  root: STORAGE_ROOT,
+  prefix: '/media',
+  decorateReply: false,
+})
+
+// <img> не умеет заголовки авторизации — медиа пускаем только по httpOnly
+// cookie, которую выдаёт /auth вместе с токеном
+app.addHook('onRequest', async (req: FastifyRequest, reply: FastifyReply) => {
+  const url = req.raw.url ?? ''
+  if (!url.startsWith('/media/')) return
+  const token = req.cookies?.nsfw_media ?? req.headers.authorization?.replace('Bearer ', '')
+  if (!token) return reply.code(401).send({ error: 'unauthorized' })
+  try {
+    app.jwt.verify(token)
+  } catch {
+    return reply.code(401).send({ error: 'unauthorized' })
+  }
+})
 
 app.decorate('authenticate', async (req: FastifyRequest, reply: FastifyReply) => {
   try {

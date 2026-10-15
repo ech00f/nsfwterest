@@ -41,7 +41,7 @@ nsfwterest/
 
 ## 3. Модель данных (MVP)
 
-- **users** — id, username, email, password_hash, avatar, bio, created_at
+- **users** — id, username, password_hash (bcrypt от BIP39 сид-фразы из 12 слов), avatar, bio, created_at. Почты нет: ник — логин, фраза — пароль, показывается один раз.
 - **pins** — id, author_id, media_path, thumb_path, width, height, kind (image/gif/video), title, description, is_sensitive, created_at
 - **boards** — id, owner_id, title, is_private, created_at
 - **board_pins** — board_id, pin_id, added_at (уникальная пара)
@@ -56,10 +56,13 @@ nsfwterest/
 ## 4. API (основные маршруты)
 
 ```
-POST   /auth/register | /auth/login | /auth/refresh
+POST   /auth/register            # {username} → {token, user, mnemonic} — mnemonic один раз
+POST   /auth/login               # {username, mnemonic} → {token, user} + httpOnly cookie на /media
+POST   /auth/refresh | GET /auth/me
 GET    /feed?tab=fresh|popular|following&cursor=
+POST   /pins                     # multipart: media, title?, tags?, isSensitive → sharp-превью
 GET    /pins/:id
-POST   /pins                 # multipart upload → sharp → thumb
+GET    /media/*                  # статика за httpOnly cookie (img-теги не умеют заголовки)
 POST   /pins/:id/like   DELETE /pins/:id/like
 POST   /pins/:id/save   DELETE /pins/:id/save
 POST   /pins/:id/comments
@@ -83,8 +86,8 @@ POST   /reports
 
 ## 6. Этапы
 
-1. **Скелет** — монорепо, docker-compose, Prisma-схема, auth + auth-стена (гuest → лендинг), пустая сетка.
-2. **Пины и лента** — upload + превью, masonry, бесконечный скролл, фиды fresh/popular/following.
+1. **Скелет** — ✅ готово. Монорепо, postgres (unix-сокет из-за перехвата TCP на хосте), Prisma-схема всех таблиц, auth (register/login/refresh/me), auth-стена (гость → лендинг, все контентные маршруты за JWT), пустая сетка с editorial-заглушкой.
+2. **Пины и лента** — ✅ готово. Upload (drag&drop, sharp webp-превью 640px), masonry, бесконечный скролл, фиды fresh/popular/following с курсорами, blur sensitive в safe mode, медиа-статика за auth.
 3. **Интерактив** — лайки, saves, борды, репин, комменты, подписки, blur-логика.
 4. **Поиск** — полнотекстовый (Postgres tsvector), фильтры по тегам, сортировки.
 5. **Полировка** — тёмная тема по умолчанию, адаптив, lazy-load изображений, отчёты/модерация, минимизация N+1.
