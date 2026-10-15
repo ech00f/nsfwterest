@@ -7,6 +7,7 @@ import { Closeup } from './pages/Closeup'
 import { Profile } from './pages/Profile'
 import { Boards, BoardDetail } from './pages/Boards'
 import { Search } from './pages/Search'
+import { Notifications } from './pages/Notifications'
 import { TopBar } from './components/TopBar'
 import { UploadModal } from './components/UploadModal'
 import { ErrorBoundary } from './components/ErrorBoundary'
@@ -55,6 +56,24 @@ function Shell({ user, onLogout }: { user: PublicUser; onLogout: () => void }) {
   const [safeMode, setSafeMode] = useState(() => localStorage.getItem('nsfw_safe') !== '0')
   const [uploadOpen, setUploadOpen] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
+  const [unread, setUnread] = useState(0)
+
+  useEffect(() => {
+    let alive = true
+    const fetchUnread = () =>
+      api<{ unread: number }>('/notifications?limit=1')
+        .then((r) => alive && setUnread(r.unread))
+        .catch(() => {})
+    fetchUnread()
+    const timer = setInterval(fetchUnread, 60_000)
+    const onRead = () => alive && setUnread(0)
+    window.addEventListener('nsfw:notifs-read', onRead)
+    return () => {
+      alive = false
+      clearInterval(timer)
+      window.removeEventListener('nsfw:notifs-read', onRead)
+    }
+  }, [])
 
   useEffect(() => {
     localStorage.setItem('nsfw_safe', safeMode ? '1' : '0')
@@ -76,6 +95,7 @@ function Shell({ user, onLogout }: { user: PublicUser; onLogout: () => void }) {
       <TopBar
         user={user}
         safeMode={safeMode}
+        unread={unread}
         onSafeMode={setSafeMode}
         onUpload={() => setUploadOpen(true)}
         onLogout={onLogout}
@@ -88,6 +108,9 @@ function Shell({ user, onLogout }: { user: PublicUser; onLogout: () => void }) {
         {route.name === 'boards' && <Boards />}
         {route.name === 'board' && <BoardDetail id={route.id} />}
         {route.name === 'search' && <Search q={route.q} tag={route.tag} safeMode={safeMode} />}
+        {route.name === 'notifications' && (
+          <Notifications onAllRead={() => window.dispatchEvent(new Event('nsfw:notifs-read'))} />
+        )}
       </ErrorBoundary>
 
       {uploadOpen && (

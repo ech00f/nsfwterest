@@ -3,6 +3,8 @@ import { api, ApiError } from '../api'
 import type { Pin, PublicUser } from '@nsfwterest/shared'
 import { navigate } from '../router'
 import { BoardPicker } from '../components/BoardPicker'
+import { Avatar } from '../components/Avatar'
+import { PinCard } from '../components/PinCard'
 
 interface Comment {
   id: string
@@ -29,6 +31,7 @@ export function Closeup({ id, user }: { id: string; user: PublicUser }) {
   const [commentDraft, setCommentDraft] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [reported, setReported] = useState(false)
+  const [similar, setSimilar] = useState<Pin[]>([])
 
   useEffect(() => {
     setPin(null)
@@ -48,6 +51,9 @@ export function Closeup({ id, user }: { id: string; user: PublicUser }) {
       .catch(() => setError('пин не найден'))
     api<{ comments: Comment[] }>(`/pins/${id}/comments`)
       .then((r) => setComments(r.comments))
+      .catch(() => {})
+    api<{ pins: Pin[] }>(`/pins/${id}/similar`)
+      .then((r) => setSimilar(r.pins))
       .catch(() => {})
   }, [id])
 
@@ -222,6 +228,7 @@ export function Closeup({ id, user }: { id: string; user: PublicUser }) {
           {pin.description && <p className="closeup__description">{pin.description}</p>}
 
           <div className="closeup__author">
+            <Avatar username={pin.author.username} size={30} />
             <button className="mono closeup__author-link" onClick={() => navigate(`/user/${pin.author.username}`)}>
               @{pin.author.username}
             </button>
@@ -253,6 +260,7 @@ export function Closeup({ id, user }: { id: string; user: PublicUser }) {
             <p className="mono comments__head">комментарии [{comments.length}]</p>
             {comments.map((c) => (
               <div className="comment" key={c.id}>
+                <Avatar username={c.username} size={24} />
                 <span className="mono comment__author">@{c.username}</span>
                 <span className="comment__body">{c.body}</span>
               </div>
@@ -273,6 +281,17 @@ export function Closeup({ id, user }: { id: string; user: PublicUser }) {
           </div>
 
           {error && <p className="mono form__error">{error}</p>}
+
+          {similar.length > 0 && (
+            <section className="closeup__similar">
+              <p className="mono comments__head">похожие</p>
+              <div className="masonry masonry--dense">
+                {similar.slice(0, 8).map((p, i) => (
+                  <PinCard key={p.id} pin={p} safeMode={false} index={i} />
+                ))}
+              </div>
+            </section>
+          )}
         </div>
       </article>
 

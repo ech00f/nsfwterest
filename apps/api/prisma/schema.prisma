@@ -24,6 +24,8 @@ model User {
   reports   Report[]
   followers Follow[] @relation("followee")
   following Follow[] @relation("follower")
+  notifications      Notification[] @relation("notifRecipient")
+  notifActions       Notification[] @relation("notifActor")
 }
 
 enum PinKind {
@@ -58,6 +60,7 @@ model Pin {
   saves    Save[]
   comments Comment[]
   reports  Report[]
+  notifications Notification[]
 
   @@index([createdAt])
 }
@@ -168,4 +171,20 @@ model Report {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, pinId])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  actorId   String
+  kind      String
+  pinId     String?
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user  User @relation("notifRecipient", fields: [userId], references: [id], onDelete: Cascade)
+  actor User @relation("notifActor", fields: [actorId], references: [id], onDelete: Cascade)
+  pin   Pin? @relation(fields: [pinId], references: [id], onDelete: Cascade)
+
+  @@index([userId, read, createdAt])
 }

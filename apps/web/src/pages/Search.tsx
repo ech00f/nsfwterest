@@ -120,6 +120,12 @@ export function Search({
 }
 
 function EmptySearch() {
+  const [tags, setTags] = useState<{ slug: string; label: string; count: number }[]>([])
+  useEffect(() => {
+    api<{ tags: { slug: string; label: string; count: number }[] }>('/tags/popular')
+      .then((r) => setTags(r.tags))
+      .catch(() => {})
+  }, [])
   return (
     <div className="empty">
       <h2 className="empty__title">
@@ -130,6 +136,15 @@ function EmptySearch() {
         ищет по названиям, описаниям и тегам, понимает формы слов: «красного» найдёт «красный».
         теги на пинах кликабельны — это фильтры.
       </p>
+      {tags.length > 0 && (
+        <div className="tagchips">
+          {tags.map((t) => (
+            <a className="mono tagchip" key={t.slug} href={`#/search/?tag=${t.slug}`}>
+              #{t.slug} · {t.count}
+            </a>
+          ))}
+        </div>
+      )}
     </div>
   )
 }

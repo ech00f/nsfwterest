@@ -1054,3 +1054,88 @@ input:disabled {
     grid-template-columns: 1fr;
   }
 }
+
+/* ---------- аватары, уведомления, похожие, теги-облако ---------- */
+
+.avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: #0d0d0f;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  border-radius: 0;
+  user-select: none;
+}
+.topbar__user .avatar {
+  margin-right: 6px;
+}
+
+.comment .avatar {
+  margin-right: 8px;
+}
+
+.closeup__author .avatar {
+  margin-right: 10px;
+}
+
+.notiflist {
+  max-width: 720px;
+}
+.notif {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.notif__body {
+  flex: 1;
+}
+.notif__text {
+  color: var(--text);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+}
+.notif__actor {
+  color: var(--accent);
+  text-decoration: none;
+}
+.notif__thumb {
+  flex-shrink: 0;
+}
+.notif__thumb img {
+  display: block;
+  width: 44px;
+  height: 44px;
+  object-fit: cover;
+  border: 1px solid var(--line);
+}
+
+.closeup__similar {
+  margin-top: 24px;
+}
+.masonry--dense {
+  column-count: 2;
+  gap: 10px;
+}
+
+.tagchips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 20px;
+}
+.tagchip {
+  border: 1px solid var(--line);
+  padding: 8px 12px;
+  color: var(--muted);
+  text-decoration: none;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+}
+.tagchip:active {
+  color: var(--accent);
+  border-color: var(--accent);
+}

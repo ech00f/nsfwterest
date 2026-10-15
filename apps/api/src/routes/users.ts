@@ -1,6 +1,7 @@
 import type { FastifyPluginAsync } from 'fastify'
 import { prisma } from '../db'
 import { afterCursor, encodeCursor, PAGE, PIN_INCLUDE, shapePin } from './pins'
+import { notify } from '../notify'
 
 export const userRoutes: FastifyPluginAsync = async (app) => {
   app.get('/users/me/saves', { preHandler: [app.authenticate] }, async (req) => {

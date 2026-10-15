@@ -7,6 +7,7 @@ export type Route =
   | { name: 'boards' }
   | { name: 'board'; id: string }
   | { name: 'search'; q: string; tag: string }
+  | { name: 'notifications' }
 
 function computeRoute(hash: string): Route {
   const [pathPart, queryPart] = hash.replace(/^#\/?/, '').split('?')
@@ -16,6 +17,7 @@ function computeRoute(hash: string): Route {
   if (parts[0] === 'user' && parts[1]) return { name: 'user', username: parts[1] }
   if (parts[0] === 'boards') return { name: 'boards' }
   if (parts[0] === 'board' && parts[1]) return { name: 'board', id: parts[1] }
+  if (parts[0] === 'notifications') return { name: 'notifications' }
   if (parts[0] === 'search')
     return {
       name: 'search',

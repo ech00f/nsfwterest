@@ -58,11 +58,12 @@ export async function uploadPin(
   fields: { title: string; description: string; tags: string; isSensitive: boolean },
 ): Promise<void> {
   const fd = new FormData()
-  fd.append('media', file)
+  // текстовые поля ДО файла: поля после файла теряются в стриминге multipart
   fd.append('title', fields.title)
   fd.append('description', fields.description)
   fd.append('tags', fields.tags)
   fd.append('isSensitive', String(fields.isSensitive))
+  fd.append('media', file)
   const res = await request('/pins', { method: 'POST', body: fd })
   if (res.status === 401) {
     setToken(null)

@@ -1,15 +1,18 @@
 import type { PublicUser } from '@nsfwterest/shared'
 import { navigate } from '../router'
+import { Avatar } from './Avatar'
 
 export function TopBar({
   user,
   safeMode,
   onSafeMode,
+  unread,
   onUpload,
   onLogout,
 }: {
   user: PublicUser
   safeMode: boolean
+  unread: number
   onSafeMode: (v: boolean) => void
   onUpload: () => void
   onLogout: () => void
@@ -23,6 +26,12 @@ export function TopBar({
         + загрузить
       </button>
       <button className="btn btn--ghost" onClick={() => navigate('/boards')}>подборки</button>
+      <button
+        className={unread > 0 ? 'btn topbar__notifs' : 'btn btn--ghost topbar__notifs'}
+        onClick={() => navigate('/notifications')}
+      >
+        уведомления{unread > 0 ? ` [${unread}]` : ''}
+      </button>
       <input
         className="topbar__search"
         placeholder="поиск по пинам и тегам [enter]"
@@ -45,7 +54,7 @@ export function TopBar({
         safe mode
       </label>
       <button className="mono topbar__user topbar__user--link" onClick={() => navigate(`/user/${user.username}`)}>
-        @{user.username}
+        <Avatar username={user.username} size={20} />@{user.username}
       </button>
       <button className="btn btn--ghost" onClick={onLogout}>
         выйти

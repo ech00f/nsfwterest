@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto'
 import sharp from 'sharp'
 import { prisma } from '../db'
 import { rateLimit } from '../ratelimit'
+import { notify } from '../notify'
 
 const STORAGE_ROOT = path.resolve(process.cwd(), 'storage')
 const MEDIA_PREFIX = '/media'
@@ -188,20 +189,31 @@ export const pinRoutes: FastifyPluginAsync = async (app) => {
   app.post('/pins', { preHandler: [app.authenticate] }, async (req, reply) => {
     if (!rateLimit(`upload:${req.user.sub}`, 30, 3_600_000))
       return reply.code(429).send({ error: 'rate_limited' })
-    const file = await req.file({ limits: { fileSize: 30 * 1024 * 1024 } })
-    if (!file) return reply.code(400).send({ error: 'no_file' })
 
-    const allowed = ALLOWED.get(file.mimetype)
+    // читаем весь multipart-поток: file.fields содержит только поля ДО файла,
+    // а браузер стримит большие картинки — поля после файла терялись.
+    let fileBuf: Buffer | null = null
+    let mimetype = ''
+    const fields: Record<string, string> = {}
+    for await (const part of req.parts({ limits: { fileSize: 30 * 1024 * 1024 } })) {
+      if ('value' in part) {
+        fields[part.fieldname] = String(part.value)
+      } else if (fileBuf === null && part.fieldname === 'media') {
+        fileBuf = (await part.toBuffer()) as Buffer
+        mimetype = part.mimetype
+      }
+    }
+    if (!fileBuf) return reply.code(400).send({ error: 'no_file' })
+
+    const allowed = ALLOWED.get(mimetype)
     if (!allowed) return reply.code(415).send({ error: 'unsupported_type' })
 
-    const fields = file.fields as Record<string, { value?: unknown } | undefined>
-    const titleRaw = typeof fields?.title?.value === 'string' ? fields.title.value : ''
-    const descriptionRaw =
-      typeof fields?.description?.value === 'string' ? fields.description.value : ''
-    const tags = parseTags(fields?.tags?.value)
-    const isSensitive = fields?.isSensitive?.value !== 'false'
+    const titleRaw = fields.title ?? ''
+    const descriptionRaw = fields.description ?? ''
+    const tags = parseTags(fields.tags)
+    const isSensitive = fields.isSensitive !== 'false'
 
-    const buffer = await file.toBuffer()
+    const buffer = fileBuf
     let meta: sharp.Metadata
     try {
       meta = await sharp(buffer, { animated: false }).metadata()
@@ -274,6 +286,7 @@ export const pinRoutes: FastifyPluginAsync = async (app) => {
       pin: {
         ...shapePin(pin),
         mediaPath: pin.mediaPath,
+        description: pin.description,
         likedByMe: !!likedByMe,
         savedByMe: !!savedByMe,
         tags: pin.tags.map((t) => ({ slug: t.tag.slug, label: t.tag.label })),
@@ -289,6 +302,10 @@ export const pinRoutes: FastifyPluginAsync = async (app) => {
     const { id } = req.params as { id: string }
     const pin = await prisma.pin.findUnique({ where: { id } })
     if (!pin) return reply.code(404).send({ error: 'not_found' })
+    const created = await prisma.like.findUnique({
+      where: { userId_pinId: { userId: req.user.sub, pinId: id } },
+    })
+    if (!created) await notify(pin.authorId, req.user.sub, 'like', id)
     await prisma.like.upsert({
       where: { userId_pinId: { userId: req.user.sub, pinId: id } },
       create: { userId: req.user.sub, pinId: id },
@@ -368,6 +385,7 @@ export const pinRoutes: FastifyPluginAsync = async (app) => {
       throw e
     })
     if (!repin) return reply.code(500).send({ error: 'error' })
+    await notify(original.authorId, req.user.sub, 'repin', original.id)
     return reply.code(201).send({ pin: shapePin(repin) })
   })
 
@@ -427,9 +445,76 @@ export const pinRoutes: FastifyPluginAsync = async (app) => {
       data: { pinId: id, userId: req.user.sub, body },
       include: { user: { select: { username: true } } },
     })
+    await notify(pin.authorId, req.user.sub, 'comment', id)
     return reply
       .code(201)
       .send({ comment: { id: c.id, body: c.body, createdAt: c.createdAt.toISOString(), username: c.user.username } })
+  })
+
+  // ---------- похожие пины: общие теги ----------
+
+  app.get('/pins/:id/similar', { preHandler: [app.authenticate] }, async (req) => {
+    const { id } = req.params as { id: string }
+    const rows = await prisma.$queryRaw<
+      {
+        id: string
+        title: string | null
+        thumbPath: string
+        width: number
+        height: number
+        kind: string
+        isSensitive: boolean
+        createdAt: Date
+        author_id: string
+        username: string
+        likes: bigint
+      }[]
+    >`
+      SELECT p."id", p."title", p."thumbPath", p."width", p."height", p."kind", p."isSensitive",
+             p."createdAt", u."id" AS author_id, u."username",
+             COUNT(DISTINCT pt2."tagId")::bigint AS shared,
+             COUNT(DISTINCT l."userId")::bigint AS likes
+      FROM "PinTag" pt1
+      JOIN "PinTag" pt2 ON pt2."tagId" = pt1."tagId" AND pt2."pinId" <> pt1."pinId"
+      JOIN "Pin" p ON p."id" = pt2."pinId"
+      JOIN "User" u ON u."id" = p."authorId"
+      LEFT JOIN "Like" l ON l."pinId" = p."id"
+      WHERE pt1."pinId" = ${id} AND p."reportsCount" < 5
+      GROUP BY p."id", u."id"
+      ORDER BY shared DESC, likes DESC, p."createdAt" DESC
+      LIMIT 12
+    `
+    return {
+      pins: rows.map((r) =>
+        shapePin({
+          id: r.id,
+          title: r.title,
+          thumbPath: r.thumbPath,
+          width: r.width,
+          height: r.height,
+          kind: r.kind,
+          isSensitive: r.isSensitive,
+          createdAt: r.createdAt,
+          author: { id: r.author_id, username: r.username },
+          _count: { likes: Number(r.likes) },
+        }),
+      ),
+    }
+  })
+
+  // ---------- популярные теги ----------
+
+  app.get('/tags/popular', { preHandler: [app.authenticate] }, async () => {
+    const rows = await prisma.$queryRaw<{ slug: string; label: string; cnt: bigint }[]>`
+      SELECT t."slug", t."label", COUNT(*)::bigint AS cnt
+      FROM "Tag" t
+      JOIN "PinTag" pt ON pt."tagId" = t."id"
+      JOIN "Pin" p ON p."id" = pt."pinId" AND p."reportsCount" < 5
+      GROUP BY t."id"
+      ORDER BY cnt DESC, t."slug" ASC
+      LIMIT 24
+    `
+    return { tags: rows.map((r) => ({ slug: r.slug, label: r.label, count: Number(r.cnt) })) }
   })
 }
 
