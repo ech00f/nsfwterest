@@ -4,6 +4,7 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import sharp from 'sharp'
 import { prisma } from '../db'
+import { rateLimit } from '../ratelimit'
 
 const STORAGE_ROOT = path.resolve(process.cwd(), 'storage')
 const MEDIA_PREFIX = '/media'
@@ -182,6 +183,8 @@ export const pinRoutes: FastifyPluginAsync = async (app) => {
   })
 
   app.post('/pins', { preHandler: [app.authenticate] }, async (req, reply) => {
+    if (!rateLimit(`upload:${req.user.sub}`, 30, 3_600_000))
+      return reply.code(429).send({ error: 'rate_limited' })
     const file = await req.file({ limits: { fileSize: 30 * 1024 * 1024 } })
     if (!file) return reply.code(400).send({ error: 'no_file' })
 
@@ -275,6 +278,8 @@ export const pinRoutes: FastifyPluginAsync = async (app) => {
   // ---------- лайки ----------
 
   app.post('/pins/:id/like', { preHandler: [app.authenticate] }, async (req, reply) => {
+    if (!rateLimit(`like:${req.user.sub}`, 120, 60_000))
+      return reply.code(429).send({ error: 'rate_limited' })
     const { id } = req.params as { id: string }
     const pin = await prisma.pin.findUnique({ where: { id } })
     if (!pin) return reply.code(404).send({ error: 'not_found' })
@@ -295,6 +300,8 @@ export const pinRoutes: FastifyPluginAsync = async (app) => {
   // ---------- сохранения ----------
 
   app.post('/pins/:id/save', { preHandler: [app.authenticate] }, async (req, reply) => {
+    if (!rateLimit(`save:${req.user.sub}`, 120, 60_000))
+      return reply.code(429).send({ error: 'rate_limited' })
     const { id } = req.params as { id: string }
     const pin = await prisma.pin.findUnique({ where: { id } })
     if (!pin) return reply.code(404).send({ error: 'not_found' })
@@ -315,9 +322,18 @@ export const pinRoutes: FastifyPluginAsync = async (app) => {
   // ---------- репины ----------
 
   app.post('/pins/:id/repin', { preHandler: [app.authenticate] }, async (req, reply) => {
+    if (!rateLimit(`repin:${req.user.sub}`, 20, 3_600_000))
+      return reply.code(429).send({ error: 'rate_limited' })
     const { id } = req.params as { id: string }
     const original = await prisma.pin.findUnique({ where: { id } })
     if (!original) return reply.code(404).send({ error: 'not_found' })
+    if (original.authorId === req.user.sub)
+      return reply.code(400).send({ error: 'own_pin' })
+    // один репин пина на пользователя: проверка + уникальный индекс в базе как страховка
+    const duplicate = await prisma.pin.findFirst({
+      where: { authorId: req.user.sub, repinOfId: id },
+    })
+    if (duplicate) return reply.code(409).send({ error: 'already_repin' })
 
     const repin = await prisma.pin.create({
       data: {
@@ -339,7 +355,13 @@ export const pinRoutes: FastifyPluginAsync = async (app) => {
         },
       },
       include: PIN_INCLUDE,
+    }).catch((e) => {
+      // гонка двух параллельных репинов ловится уникальным индексом
+      if ((e as { code?: string }).code === 'P2002')
+        throw Object.assign(new Error('already_repin'), { statusCode: 409 })
+      throw e
     })
+    if (!repin) return reply.code(500).send({ error: 'error' })
     return reply.code(201).send({ pin: shapePin(repin) })
   })
 
@@ -364,6 +386,8 @@ export const pinRoutes: FastifyPluginAsync = async (app) => {
   })
 
   app.post('/pins/:id/comments', { preHandler: [app.authenticate] }, async (req, reply) => {
+    if (!rateLimit(`comment:${req.user.sub}`, 30, 600_000))
+      return reply.code(429).send({ error: 'rate_limited' })
     const { id } = req.params as { id: string }
     const bodyRaw = typeof (req.body as { body?: unknown })?.body === 'string' ? (req.body as { body: string }).body : ''
     const body = bodyRaw.trim().slice(0, 500)

@@ -49,6 +49,8 @@ model Pin {
   repinOf  Pin?       @relation("repin", fields: [repinOfId], references: [id])
   repinOfId String?
   repins   Pin[]      @relation("repin")
+
+  @@unique([authorId, repinOfId])
   boards   BoardPin[]
   tags     PinTag[]
   likes    Like[]

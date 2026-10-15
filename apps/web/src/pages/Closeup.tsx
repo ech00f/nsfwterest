@@ -78,8 +78,22 @@ export function Closeup({ id, user }: { id: string; user: PublicUser }) {
     try {
       await api(`/pins/${pin.id}/repin`, { method: 'POST' })
       setRepinned(true)
+      setError(null)
     } catch (err) {
-      setError(err instanceof ApiError ? 'не получилось репинуть' : 'ошибка')
+      if (err instanceof ApiError) {
+        if (err.code === 'already_repin') {
+          setRepinned(true)
+          setError('ты уже репинул этот пин')
+        } else if (err.code === 'rate_limited') {
+          setError('слишком много репинов — лимит 20 в час')
+        } else if (err.code === 'own_pin') {
+          setError('свой пин репинуть нельзя')
+        } else {
+          setError('не получилось репинуть')
+        }
+      } else {
+        setError('не получилось репинуть')
+      }
     }
   }
 

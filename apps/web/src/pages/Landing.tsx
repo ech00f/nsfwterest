@@ -12,6 +12,7 @@ const errorText: Record<string, string> = {
   invalid_credentials: 'ник или фраза неверны',
   bad_request: 'ник: 3–24 символа — латиница, цифры, знак подчёркивания',
   network: 'нет связи с сервером',
+  rate_limited: 'слишком много попыток — подожди немного',
   error: 'ошибка сервера, попробуйте ещё раз',
 }
 

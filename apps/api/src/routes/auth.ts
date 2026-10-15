@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs'
 import { z } from 'zod'
 import { prisma } from '../db'
 import { generateMnemonic, normalizeMnemonic } from '../mnemonic'
+import { rateLimit } from '../ratelimit'
 
 const usernameSchema = z.object({
   username: z.string().min(3).max(24).regex(/^[a-z0-9_]+$/),
@@ -31,6 +32,9 @@ function setMediaCookie(app: any, reply: any, token: string) {
 export const authRoutes: FastifyPluginAsync = async (app) => {
   // аккаунт = ник + фраза-сид. фраза показывается один раз при регистрации
   app.post('/register', async (req, reply) => {
+    // за vite-прокси все ip равны 127.0.0.1 — лимит глобальный на дев; в бою включить trustProxy
+    if (!rateLimit(`register:${req.ip}`, 20, 3_600_000))
+      return reply.code(429).send({ error: 'rate_limited' })
     const parsed = usernameSchema.safeParse(req.body)
     if (!parsed.success) return reply.code(400).send({ error: 'bad_request' })
 
@@ -51,12 +55,17 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
     if (!parsed.success) return reply.code(400).send({ error: 'bad_request' })
 
     const user = await prisma.user.findUnique({ where: { username: parsed.data.username } })
-    if (!user || !(await bcrypt.compare(normalizeMnemonic(parsed.data.mnemonic), user.passwordHash)))
-      return reply.code(401).send({ error: 'invalid_credentials' })
+    const ok = user && (await bcrypt.compare(normalizeMnemonic(parsed.data.mnemonic), user.passwordHash))
+    if (ok) {
+      const token = app.jwt.sign({ sub: user!.id, username: user!.username })
+      setMediaCookie(app, reply, token)
+      return { token, user: publicUser(user!) }
+    }
 
-    const token = app.jwt.sign({ sub: user.id, username: user.username })
-    setMediaCookie(app, reply, token)
-    return { token, user: publicUser(user) }
+    // неудача: брутфорс-защита фразы, счёт только проваленных попыток
+    if (!rateLimit(`loginfail:${req.ip}:${parsed.data.username}`, 10, 900_000))
+      return reply.code(429).send({ error: 'rate_limited' })
+    return reply.code(401).send({ error: 'invalid_credentials' })
   })
 
   app.post('/refresh', { preHandler: [app.authenticate] }, async (req, reply) => {
