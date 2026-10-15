@@ -5,12 +5,20 @@ import type { AuthResponse, PublicUser } from '@nsfwterest/shared'
 type Mode = 'login' | 'register'
 type Phase = 'form' | 'seed'
 
+const NICK_RE = /^[a-z0-9_]{3,24}$/
+
 const errorText: Record<string, string> = {
   taken: 'этот ник уже занят',
   invalid_credentials: 'ник или фраза неверны',
   bad_request: 'ник: 3–24 символа — латиница, цифры, знак подчёркивания',
   network: 'нет связи с сервером',
   error: 'ошибка сервера, попробуйте ещё раз',
+}
+
+function nickError(raw: string): string | null {
+  if (raw.length < 3 || raw.length > 24) return 'ник: от 3 до 24 символов'
+  if (!NICK_RE.test(raw)) return 'ник: только строчная латиница, цифры и _ — без кириллицы и пробелов'
+  return null
 }
 
 export function Landing({ onAuthed }: { onAuthed: (token: string, user: PublicUser) => void }) {
@@ -23,16 +31,30 @@ export function Landing({ onAuthed }: { onAuthed: (token: string, user: PublicUs
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    setBusy(true)
     setError(null)
     const fd = new FormData(e.currentTarget)
-    const body =
-      mode === 'register'
-        ? { username: String(fd.get('username') ?? '').trim() }
-        : {
-            username: String(fd.get('username') ?? '').trim(),
-            mnemonic: String(fd.get('mnemonic') ?? ''),
-          }
+    const username = String(fd.get('username') ?? '').trim().toLowerCase()
+
+    // своя валидация вместо нативной: нативная блокирует отправку молча
+    const nickProblem = nickError(username)
+    if (nickProblem) {
+      setError(nickProblem)
+      return
+    }
+
+    let body: Record<string, string>
+    if (mode === 'register') {
+      body = { username }
+    } else {
+      const mnemonic = String(fd.get('mnemonic') ?? '').trim()
+      if (mnemonic.split(/\s+/).length !== 12) {
+        setError('фраза состоит из 12 слов через пробел')
+        return
+      }
+      body = { username, mnemonic }
+    }
+
+    setBusy(true)
     try {
       const r = await api<AuthResponse>(`/auth/${mode}`, { method: 'POST', body })
       if (r.mnemonic) {
@@ -137,17 +159,18 @@ export function Landing({ onAuthed }: { onAuthed: (token: string, user: PublicUs
             </button>
           </div>
 
-          <form className="form" onSubmit={submit}>
+          <form className="form" onSubmit={submit} noValidate>
             <label className="field">
-              <span className="mono field__label">ник</span>
+              <span className="mono field__label">ник [a-z0-9_, сам станет строчным]</span>
               <input
                 name="username"
                 className="input"
                 autoComplete="username"
-                required
-                minLength={3}
+                autoCapitalize="off"
+                autoCorrect="off"
+                spellCheck={false}
                 maxLength={24}
-                pattern="[a-z0-9_]+"
+                style={{ textTransform: 'lowercase' }}
               />
             </label>
 
@@ -158,8 +181,11 @@ export function Landing({ onAuthed }: { onAuthed: (token: string, user: PublicUs
                   name="mnemonic"
                   className="input input--area"
                   rows={2}
-                  required
                   placeholder="слово слово слово …"
+                  autoCapitalize="off"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  style={{ textTransform: 'lowercase' }}
                 />
               </label>
             )}
