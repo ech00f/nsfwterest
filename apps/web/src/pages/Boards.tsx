@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { api } from '../api'
 import type { FeedResponse, Pin } from '@nsfwterest/shared'
 import { navigate } from '../router'
-import { PinCardLink } from './Profile'
+import { PinCard } from '../components/PinCard'
 
 interface BoardSummary {
   id: string
@@ -97,7 +97,7 @@ export function Boards() {
         {saved.length > 0 ? (
           <div className="masonry">
             {saved.map((p, i) => (
-              <PinCardLink key={p.id} pin={p} index={i} />
+              <PinCard key={p.id} pin={p} safeMode={false} index={i} />
             ))}
           </div>
         ) : (
@@ -159,7 +159,7 @@ export function BoardDetail({ id }: { id: string }) {
         <div className="masonry">
           {data.pins.map((p, i) => (
             <div key={p.id} className="board-pin">
-              <PinCardLink pin={p} index={i} />
+              <PinCard pin={p} safeMode={false} index={i} />
               {data.board.isOwner && (
                 <button className="btn btn--ghost board-pin__remove" onClick={() => removePin(p.id)}>
                   убрать из подборки

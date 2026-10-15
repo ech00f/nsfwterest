@@ -6,14 +6,22 @@ export type Route =
   | { name: 'user'; username: string }
   | { name: 'boards' }
   | { name: 'board'; id: string }
+  | { name: 'search'; q: string; tag: string }
 
 function computeRoute(hash: string): Route {
-  const h = hash.replace(/^#\/?/, '')
-  const parts = h.split('/').filter(Boolean)
+  const [pathPart, queryPart] = hash.replace(/^#\/?/, '').split('?')
+  const usp = new URLSearchParams(queryPart ?? '')
+  const parts = pathPart.split('/').filter(Boolean)
   if (parts[0] === 'pin' && parts[1]) return { name: 'pin', id: parts[1] }
   if (parts[0] === 'user' && parts[1]) return { name: 'user', username: parts[1] }
   if (parts[0] === 'boards') return { name: 'boards' }
   if (parts[0] === 'board' && parts[1]) return { name: 'board', id: parts[1] }
+  if (parts[0] === 'search')
+    return {
+      name: 'search',
+      q: parts[1] ? decodeURIComponent(parts[1]) : '',
+      tag: (usp.get('tag') ?? '').toLowerCase(),
+    }
   return { name: 'feed' }
 }
 

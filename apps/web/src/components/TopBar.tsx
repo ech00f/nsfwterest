@@ -23,7 +23,19 @@ export function TopBar({
         + загрузить
       </button>
       <button className="btn btn--ghost" onClick={() => navigate('/boards')}>подборки</button>
-      <input className="topbar__search" placeholder="поиск — следующий этап" disabled readOnly />
+      <input
+        className="topbar__search"
+        placeholder="поиск по пинам и тегам [enter]"
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            const q = (e.target as HTMLInputElement).value.trim()
+            if (q) {
+              navigate(`/search/${encodeURIComponent(q)}`)
+              ;(e.target as HTMLInputElement).blur()
+            }
+          }
+        }}
+      />
       <label className="mono topbar__safe">
         <input
           type="checkbox"

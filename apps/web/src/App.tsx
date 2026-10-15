@@ -6,6 +6,7 @@ import { Feed } from './pages/Feed'
 import { Closeup } from './pages/Closeup'
 import { Profile } from './pages/Profile'
 import { Boards, BoardDetail } from './pages/Boards'
+import { Search } from './pages/Search'
 import { TopBar } from './components/TopBar'
 import { UploadModal } from './components/UploadModal'
 import { useRoute } from './router'
@@ -73,6 +74,7 @@ function Shell({ user, onLogout }: { user: PublicUser; onLogout: () => void }) {
       {route.name === 'user' && <Profile username={route.username} />}
       {route.name === 'boards' && <Boards />}
       {route.name === 'board' && <BoardDetail id={route.id} />}
+      {route.name === 'search' && <Search q={route.q} tag={route.tag} safeMode={safeMode} />}
 
       {uploadOpen && (
         <UploadModal

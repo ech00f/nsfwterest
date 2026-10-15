@@ -13,6 +13,7 @@ interface Comment {
 
 interface PinDetail extends Pin {
   mediaPath: string
+  description?: string | null
   likedByMe: boolean
   savedByMe: boolean
   tags: { slug: string; label: string }[]
@@ -187,6 +188,8 @@ export function Closeup({ id, user }: { id: string; user: PublicUser }) {
 
           {pin.title && <h2 className="closeup__title">{pin.title}</h2>}
 
+          {pin.description && <p className="closeup__description">{pin.description}</p>}
+
           <div className="closeup__author">
             <button className="mono closeup__author-link" onClick={() => navigate(`/user/${pin.author.username}`)}>
               @{pin.author.username}
@@ -208,9 +211,9 @@ export function Closeup({ id, user }: { id: string; user: PublicUser }) {
           {pin.tags.length > 0 && (
             <div className="pin__tags">
               {pin.tags.map((t) => (
-                <span className="mono pin__tag" key={t.slug}>
+                <a className="mono pin__tag" key={t.slug} href={`#/search/?tag=${t.slug}`}>
                   #{t.slug}
-                </span>
+                </a>
               ))}
             </div>
           )}

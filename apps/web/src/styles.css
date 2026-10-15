@@ -927,3 +927,36 @@ input:disabled {
     grid-template-columns: 1fr;
   }
 }
+
+/* ---------- поиск ---------- */
+
+.searchhead {
+  margin-bottom: 8px;
+}
+.searchhead__tabs {
+  border-bottom: none;
+  padding: 0;
+  margin: 0;
+  max-width: none;
+  align-items: baseline;
+}
+.searchhead__reset {
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.searchhead__reset:active {
+  color: var(--accent);
+}
+
+.topbar__search:not(:disabled) {
+  color: var(--text);
+}
+
+.closeup__description {
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--text);
+  margin-bottom: 12px;
+  max-width: 60ch;
+}

@@ -48,6 +48,7 @@ export function UploadModal({
     try {
       await uploadPin(file, {
         title: String(fd.get('title') ?? ''),
+        description: String(fd.get('description') ?? ''),
         tags: String(fd.get('tags') ?? ''),
         isSensitive: fd.get('isSensitive') === 'on',
       })
@@ -104,6 +105,11 @@ export function UploadModal({
           <label className="field">
             <span className="mono field__label">название [необязательно]</span>
             <input name="title" className="input" maxLength={140} />
+          </label>
+
+          <label className="field">
+            <span className="mono field__label">описание [необязательно, участвует в поиске]</span>
+            <textarea name="description" className="input input--area" rows={2} maxLength={500} />
           </label>
 
           <label className="field">

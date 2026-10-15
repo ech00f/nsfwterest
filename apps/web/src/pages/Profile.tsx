@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { api } from '../api'
 import type { FeedResponse, Pin } from '@nsfwterest/shared'
 import { navigate } from '../router'
+import { PinCard } from '../components/PinCard'
 
 interface ProfileData {
   user: { id: string; username: string; createdAt: string; bio: string | null }
@@ -111,7 +112,7 @@ export function Profile({ username }: { username: string }) {
         {pins.length > 0 ? (
           <div className="masonry">
             {pins.map((p, i) => (
-              <PinCardLink key={p.id} pin={p} index={i} />
+              <PinCard key={p.id} pin={p} safeMode={false} index={i} />
             ))}
           </div>
         ) : (
@@ -127,21 +128,3 @@ export function Profile({ username }: { username: string }) {
   )
 }
 
-export function PinCardLink({ pin, index }: { pin: Pin; index: number }) {
-  const ratio = pin.width && pin.height ? pin.width / pin.height : 3 / 4
-  return (
-    <figure className="pin">
-      <a href={`#/pin/${pin.id}`} className="pin__media-link">
-        <div className="pin__frame" style={{ aspectRatio: `${ratio}` }}>
-          <img src={pin.thumbPath} alt={pin.title ?? ''} loading={index < 12 ? 'eager' : 'lazy'} />
-        </div>
-      </a>
-      <figcaption className="pin__meta">
-        {pin.title && <span className="pin__title">{pin.title}</span>}
-        <span className="mono pin__sub">
-          {typeof pin.likes === 'number' ? `${pin.likes} ♥ · ` : ''}@{pin.author.username}
-        </span>
-      </figcaption>
-    </figure>
-  )
-}

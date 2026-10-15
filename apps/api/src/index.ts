@@ -10,6 +10,7 @@ import { authRoutes } from './routes/auth'
 import { pinRoutes } from './routes/pins'
 import { boardRoutes } from './routes/boards'
 import { userRoutes } from './routes/users'
+import { searchRoutes } from './routes/search'
 import './types'
 
 const STORAGE_ROOT = path.resolve(process.cwd(), 'storage')
@@ -65,6 +66,7 @@ await app.register(authRoutes, { prefix: '/auth' })
 await app.register(pinRoutes)
 await app.register(boardRoutes)
 await app.register(userRoutes)
+await app.register(searchRoutes)
 
 const port = Number(process.env.PORT ?? 4000)
 await app.listen({ port, host: '0.0.0.0' })

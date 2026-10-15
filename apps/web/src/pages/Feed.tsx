@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../api'
 import type { FeedResponse, Pin } from '@nsfwterest/shared'
+import { PinCard } from '../components/PinCard'
 
 type Tab = 'fresh' | 'popular' | 'following'
 
@@ -77,7 +78,7 @@ export function Feed({
         {pins.length > 0 ? (
           <div className="masonry">
             {pins.map((p, i) => (
-              <FeedCard key={p.id} pin={p} safeMode={safeMode} index={i} />
+              <PinCard key={p.id} pin={p} safeMode={safeMode} index={i} />
             ))}
           </div>
         ) : loading ? (
@@ -95,39 +96,6 @@ export function Feed({
   )
 }
 
-function FeedCard({ pin, safeMode, index }: { pin: Pin; safeMode: boolean; index: number }) {
-  const [revealed, setRevealed] = useState(false)
-  const hidden = pin.isSensitive && safeMode && !revealed
-  const ratio = pin.width && pin.height ? pin.width / pin.height : 3 / 4
-
-  return (
-    <figure className="pin">
-      <a href={`#/pin/${pin.id}`} className="pin__media-link">
-        <div className="pin__frame" style={{ aspectRatio: `${ratio}` }}>
-          <img
-            className={hidden ? 'pin__img pin__img--blurred' : 'pin__img'}
-            src={pin.thumbPath}
-            alt={pin.title ?? ''}
-            loading={index < 12 ? 'eager' : 'lazy'}
-          />
-          {hidden && (
-            <span className="pin__veil">
-              <span className="mono">sensitive</span>
-            </span>
-          )}
-        </div>
-      </a>
-      <figcaption className="pin__meta">
-        {pin.title && <span className="pin__title">{pin.title}</span>}
-        <span className="mono pin__sub">
-          {typeof pin.likes === 'number' && pin.likes > 0 ? `${pin.likes} ♥ · ` : ''}
-          {pin.repinOf ? `репин от @${pin.repinOf.author.username} · ` : ''}@
-          {pin.author.username}
-        </span>
-      </figcaption>
-    </figure>
-  )
-}
 
 function EmptyGrid({ tab }: { tab: Tab }) {
   const note =

@@ -78,6 +78,7 @@ export function shapePin(p: {
   mediaPath?: string
   _count?: { likes: number }
   repinOf?: { id: string; author: { username: string } } | null
+  tags?: { tag: { slug: string; label: string } }[]
 }) {
   return {
     id: p.id,
@@ -91,6 +92,7 @@ export function shapePin(p: {
     author: p.author,
     likes: p._count?.likes ?? 0,
     repinOf: p.repinOf ?? null,
+    tags: (p.tags ?? []).map((t) => t.tag),
   }
 }
 
@@ -98,6 +100,7 @@ export const PIN_INCLUDE = {
   author: { select: { id: true, username: true } },
   _count: { select: { likes: true } },
   repinOf: { select: { id: true, author: { select: { username: true } } } },
+  tags: { select: { tag: { select: { slug: true, label: true } } } },
 }
 
 export const PAGE = 30
@@ -193,6 +196,8 @@ export const pinRoutes: FastifyPluginAsync = async (app) => {
 
     const fields = file.fields as Record<string, { value?: unknown } | undefined>
     const titleRaw = typeof fields?.title?.value === 'string' ? fields.title.value : ''
+    const descriptionRaw =
+      typeof fields?.description?.value === 'string' ? fields.description.value : ''
     const tags = parseTags(fields?.tags?.value)
     const isSensitive = fields?.isSensitive?.value !== 'false'
 
@@ -225,6 +230,7 @@ export const pinRoutes: FastifyPluginAsync = async (app) => {
         height: meta.height,
         kind: allowed.kind,
         title: titleRaw.trim().slice(0, 140) || null,
+        description: descriptionRaw.trim().slice(0, 500) || null,
         isSensitive,
         tags: {
           create: tags.map((t) => ({

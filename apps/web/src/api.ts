@@ -55,11 +55,12 @@ export async function api<T>(path: string, opts: { method?: string; body?: unkno
 
 export async function uploadPin(
   file: File,
-  fields: { title: string; tags: string; isSensitive: boolean },
+  fields: { title: string; description: string; tags: string; isSensitive: boolean },
 ): Promise<void> {
   const fd = new FormData()
   fd.append('media', file)
   fd.append('title', fields.title)
+  fd.append('description', fields.description)
   fd.append('tags', fields.tags)
   fd.append('isSensitive', String(fields.isSensitive))
   const res = await request('/pins', { method: 'POST', body: fd })
