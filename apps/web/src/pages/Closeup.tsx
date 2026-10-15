@@ -1,0 +1,224 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import { api, ApiError } from '../api'
+import type { Pin, PublicUser } from '@nsfwterest/shared'
+import { navigate } from '../router'
+import { BoardPicker } from '../components/BoardPicker'
+
+interface Comment {
+  id: string
+  body: string
+  createdAt: string
+  username: string
+}
+
+interface PinDetail extends Pin {
+  mediaPath: string
+  likedByMe: boolean
+  savedByMe: boolean
+  tags: { slug: string; label: string }[]
+}
+
+export function Closeup({ id, user }: { id: string; user: PublicUser }) {
+  const [pin, setPin] = useState<PinDetail | null>(null)
+  const [comments, setComments] = useState<Comment[]>([])
+  const [revealed, setRevealed] = useState(false)
+  const [repinned, setRepinned] = useState(false)
+  const [boardOpen, setBoardOpen] = useState(false)
+  const [isFollowing, setIsFollowing] = useState(false)
+  const [commentDraft, setCommentDraft] = useState('')
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    setPin(null)
+    setComments([])
+    setRevealed(false)
+    setRepinned(false)
+    api<{ pin: PinDetail }>(`/pins/${id}`)
+      .then((r) => {
+        setPin(r.pin)
+        return api<{ isFollowing: boolean }>(`/users/${r.pin.author.username}`)
+      })
+      .then((r) => setIsFollowing(r.isFollowing))
+      .catch(() => setError('пин не найден'))
+    api<{ comments: Comment[] }>(`/pins/${id}/comments`)
+      .then((r) => setComments(r.comments))
+      .catch(() => {})
+  }, [id])
+
+  async function toggleLike() {
+    if (!pin) return
+    const r = await api<{ likes: number; likedByMe: boolean }>(
+      `/pins/${pin.id}/like`,
+      { method: pin.likedByMe ? 'DELETE' : 'POST' },
+    )
+    setPin({ ...pin, likes: r.likes, likedByMe: r.likedByMe })
+  }
+
+  async function toggleSave() {
+    if (!pin) return
+    const r = await api<{ savedByMe: boolean }>(
+      `/pins/${pin.id}/save`,
+      { method: pin.savedByMe ? 'DELETE' : 'POST' },
+    )
+    setPin({ ...pin, savedByMe: r.savedByMe })
+  }
+
+  async function repin() {
+    if (!pin || repinned) return
+    try {
+      await api(`/pins/${pin.id}/repin`, { method: 'POST' })
+      setRepinned(true)
+    } catch (err) {
+      setError(err instanceof ApiError ? 'не получилось репинуть' : 'ошибка')
+    }
+  }
+
+  async function toggleFollow() {
+    if (!pin || pin.author.username === user.username) return
+    const r = await api<{ isFollowing: boolean }>(
+      `/users/${pin.author.username}/follow`,
+      { method: isFollowing ? 'DELETE' : 'POST' },
+    )
+    setIsFollowing(r.isFollowing)
+  }
+
+  async function submitComment(e: FormEvent) {
+    e.preventDefault()
+    if (!pin || !commentDraft.trim()) return
+    try {
+      const r = await api<{ comment: Comment }>(`/pins/${pin.id}/comments`, {
+        method: 'POST',
+        body: { body: commentDraft },
+      })
+      setComments([...comments, r.comment])
+      setCommentDraft('')
+    } catch {
+      setError('комментарий не прошёл')
+    }
+  }
+
+  if (error && !pin) {
+    return (
+      <div className="page">
+        <p className="mono">{error}</p>
+      </div>
+    )
+  }
+
+  if (!pin) {
+    return (
+      <div className="page">
+        <p className="mono">загрузка…</p>
+      </div>
+    )
+  }
+
+  const hidden = pin.isSensitive && localStorage.getItem('nsfw_safe') !== '0' && !revealed
+  const mine = pin.author.username === user.username
+
+  return (
+    <div className="page">
+      <article className="closeup">
+        <div className="closeup__media-wrap">
+          <div className="closeup__media-frame">
+            <img
+              className={hidden ? 'pin__img pin__img--blurred' : 'pin__img'}
+              src={pin.mediaPath}
+              alt={pin.title ?? ''}
+            />
+            {hidden && (
+              <button className="pin__veil" onClick={() => setRevealed(true)}>
+                <span className="mono">sensitive · нажми, чтобы показать</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="closeup__side">
+          <div className="closeup__actions">
+            <button
+              className={pin.likedByMe ? 'btn btn--primary' : 'btn'}
+              onClick={toggleLike}
+            >
+              {pin.likedByMe ? '♥ ' : '♡ '} {pin.likes}
+            </button>
+            <button
+              className={pin.savedByMe ? 'btn btn--primary' : 'btn'}
+              onClick={toggleSave}
+            >
+              {pin.savedByMe ? 'сохранено' : 'сохранить'}
+            </button>
+            <button className="btn" onClick={() => setBoardOpen(true)}>
+              в борд
+            </button>
+            <button className="btn" onClick={repin} disabled={repinned || mine}>
+              {repinned ? 'репинут' : 'репин'}
+            </button>
+          </div>
+
+          {pin.title && <h2 className="closeup__title">{pin.title}</h2>}
+
+          <div className="closeup__author">
+            <button className="mono closeup__author-link" onClick={() => navigate(`/user/${pin.author.username}`)}>
+              @{pin.author.username}
+            </button>
+            {!mine && (
+              <button
+                className={isFollowing ? 'btn btn--ghost' : 'btn btn--primary'}
+                onClick={toggleFollow}
+              >
+                {isFollowing ? 'вы подписаны' : 'подписаться'}
+              </button>
+            )}
+          </div>
+
+          {pin.repinOf && (
+            <p className="mono closeup__repin">репин от @{pin.repinOf.author.username}</p>
+          )}
+
+          {pin.tags.length > 0 && (
+            <div className="pin__tags">
+              {pin.tags.map((t) => (
+                <span className="mono pin__tag" key={t.slug}>
+                  #{t.slug}
+                </span>
+              ))}
+            </div>
+          )}
+
+          <div className="comments">
+            <p className="mono comments__head">комментарии [{comments.length}]</p>
+            {comments.map((c) => (
+              <div className="comment" key={c.id}>
+                <span className="mono comment__author">@{c.username}</span>
+                <span className="comment__body">{c.body}</span>
+              </div>
+            ))}
+            {comments.length === 0 && <p className="mono comments__empty">пока тишина</p>}
+            <form className="comment__form" onSubmit={submitComment}>
+              <input
+                className="input"
+                placeholder="ваш комментарий"
+                maxLength={500}
+                value={commentDraft}
+                onChange={(e) => setCommentDraft(e.target.value)}
+              />
+              <button className="btn" disabled={!commentDraft.trim()}>
+                отправить
+              </button>
+            </form>
+          </div>
+
+          {error && <p className="mono form__error">{error}</p>}
+        </div>
+      </article>
+
+      {boardOpen && (
+        <BoardPicker
+          pinId={pin.id}
+          onClose={() => setBoardOpen(false)}
+        />
+      )}
+    </div>
+  )
+}

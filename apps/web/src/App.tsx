@@ -3,6 +3,12 @@ import { api, getToken, setToken } from './api'
 import type { PublicUser } from '@nsfwterest/shared'
 import { Landing } from './pages/Landing'
 import { Feed } from './pages/Feed'
+import { Closeup } from './pages/Closeup'
+import { Profile } from './pages/Profile'
+import { Boards, BoardDetail } from './pages/Boards'
+import { TopBar } from './components/TopBar'
+import { UploadModal } from './components/UploadModal'
+import { useRoute } from './router'
 
 export function App() {
   const [user, setUser] = useState<PublicUser | null>(null)
@@ -39,13 +45,44 @@ export function App() {
     )
   }
 
+  return <Shell user={user} onLogout={() => { setToken(null); setUser(null) }} />
+}
+
+function Shell({ user, onLogout }: { user: PublicUser; onLogout: () => void }) {
+  const route = useRoute()
+  const [safeMode, setSafeMode] = useState(() => localStorage.getItem('nsfw_safe') !== '0')
+  const [uploadOpen, setUploadOpen] = useState(false)
+  const [reloadKey, setReloadKey] = useState(0)
+
+  useEffect(() => {
+    localStorage.setItem('nsfw_safe', safeMode ? '1' : '0')
+  }, [safeMode])
+
   return (
-    <Feed
-      user={user}
-      onLogout={() => {
-        setToken(null)
-        setUser(null)
-      }}
-    />
+    <div className="app">
+      <TopBar
+        user={user}
+        safeMode={safeMode}
+        onSafeMode={setSafeMode}
+        onUpload={() => setUploadOpen(true)}
+        onLogout={onLogout}
+      />
+
+      {route.name === 'feed' && <Feed user={user} safeMode={safeMode} reloadKey={reloadKey} />}
+      {route.name === 'pin' && <Closeup id={route.id} user={user} />}
+      {route.name === 'user' && <Profile username={route.username} />}
+      {route.name === 'boards' && <Boards />}
+      {route.name === 'board' && <BoardDetail id={route.id} />}
+
+      {uploadOpen && (
+        <UploadModal
+          onClose={() => setUploadOpen(false)}
+          onUploaded={() => {
+            setUploadOpen(false)
+            setReloadKey((k) => k + 1)
+          }}
+        />
+      )}
+    </div>
   )
 }

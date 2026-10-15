@@ -14,6 +14,7 @@ export interface Pin {
   isSensitive: boolean
   createdAt: string
   author: { id: string; username: string }
+  repinOf?: { id: string; author: { username: string } } | null
   likes?: number
   tags?: { slug: string; label: string }[]
 }

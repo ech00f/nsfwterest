@@ -46,6 +46,9 @@ model Pin {
   createdAt   DateTime @default(now())
 
   author   User       @relation(fields: [authorId], references: [id])
+  repinOf  Pin?       @relation("repin", fields: [repinOfId], references: [id])
+  repinOfId String?
+  repins   Pin[]      @relation("repin")
   boards   BoardPin[]
   tags     PinTag[]
   likes    Like[]

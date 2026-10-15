@@ -53,18 +53,18 @@ function parseCursor(cursor: string | undefined): { at: Date; id: string } | nul
   return Number.isNaN(at.getTime()) || !id ? null : { at, id }
 }
 
-function encodeCursor(createdAt: Date, id: string): string {
+export function encodeCursor(createdAt: Date, id: string): string {
   return `${createdAt.toISOString()}~${id}`
 }
 
 // условие «строго после курсора» с тай-брейком по id
-function afterCursor(c: { at: Date; id: string }) {
+export function afterCursor(c: { at: Date; id: string }) {
   return {
     OR: [{ createdAt: { lt: c.at } }, { AND: [{ createdAt: { equals: c.at } }, { id: { lt: c.id } }] }],
   }
 }
 
-function shapePin(p: {
+export function shapePin(p: {
   id: string
   title: string | null
   thumbPath: string
@@ -74,7 +74,9 @@ function shapePin(p: {
   isSensitive: boolean
   createdAt: Date
   author: { id: string; username: string }
+  mediaPath?: string
   _count?: { likes: number }
+  repinOf?: { id: string; author: { username: string } } | null
 }) {
   return {
     id: p.id,
@@ -87,10 +89,17 @@ function shapePin(p: {
     createdAt: p.createdAt.toISOString(),
     author: p.author,
     likes: p._count?.likes ?? 0,
+    repinOf: p.repinOf ?? null,
   }
 }
 
-const PAGE = 30
+export const PIN_INCLUDE = {
+  author: { select: { id: true, username: true } },
+  _count: { select: { likes: true } },
+  repinOf: { select: { id: true, author: { select: { username: true } } } },
+}
+
+export const PAGE = 30
 
 export const pinRoutes: FastifyPluginAsync = async (app) => {
   await mkdir(PIN_DIR, { recursive: true })
@@ -103,29 +112,30 @@ export const pinRoutes: FastifyPluginAsync = async (app) => {
     if (tab === 'popular') {
       // популярное: сортировка по лайкам, для MVP пагинация смещением
       const offset = Math.max(0, Number(cursorRaw ?? 0) || 0)
+      // prisma создаёт колонки в camelCase и берёт их в кавычки — в raw SQL только так
       const rows = await prisma.$queryRaw<
         {
           id: string
           title: string | null
-          thumb_path: string
+          thumbPath: string
           width: number
           height: number
           kind: string
-          is_sensitive: boolean
-          created_at: Date
+          isSensitive: boolean
+          createdAt: Date
           author_id: string
           username: string
           likes: bigint
         }[]
       >`
-        SELECT p.id, p.title, p.thumb_path, p.width, p.height, p.kind, p.is_sensitive,
-               p.created_at, u.id AS author_id, u.username,
-               COUNT(l.user_id)::bigint AS likes
+        SELECT p."id", p."title", p."thumbPath", p."width", p."height", p."kind", p."isSensitive",
+               p."createdAt", u."id" AS author_id, u."username",
+               COUNT(l."userId")::bigint AS likes
         FROM "Pin" p
-        JOIN "User" u ON u.id = p.author_id
-        LEFT JOIN "Like" l ON l.pin_id = p.id
-        GROUP BY p.id, u.id
-        ORDER BY likes DESC, p.created_at DESC, p.id DESC
+        JOIN "User" u ON u."id" = p."authorId"
+        LEFT JOIN "Like" l ON l."pinId" = p."id"
+        GROUP BY p."id", u."id"
+        ORDER BY likes DESC, p."createdAt" DESC, p."id" DESC
         LIMIT ${PAGE + 1} OFFSET ${offset}
       `
       const hasMore = rows.length > PAGE
@@ -133,12 +143,12 @@ export const pinRoutes: FastifyPluginAsync = async (app) => {
         shapePin({
           id: r.id,
           title: r.title,
-          thumbPath: r.thumb_path,
+          thumbPath: r.thumbPath,
           width: r.width,
           height: r.height,
           kind: r.kind,
-          isSensitive: r.is_sensitive,
-          createdAt: r.created_at,
+          isSensitive: r.isSensitive,
+          createdAt: r.createdAt,
           author: { id: r.author_id, username: r.username },
           _count: { likes: Number(r.likes) },
         }),
@@ -161,10 +171,7 @@ export const pinRoutes: FastifyPluginAsync = async (app) => {
       where: baseWhere,
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: PAGE + 1,
-      include: {
-        author: { select: { id: true, username: true } },
-        _count: { select: { likes: true } },
-      },
+      include: PIN_INCLUDE,
     })
     const hasMore = rows.length > PAGE
     const pins = rows.slice(0, PAGE).map(shapePin)
@@ -241,20 +248,135 @@ export const pinRoutes: FastifyPluginAsync = async (app) => {
     const pin = await prisma.pin.findUnique({
       where: { id },
       include: {
-        author: { select: { id: true, username: true } },
+        ...PIN_INCLUDE,
         tags: { include: { tag: true } },
-        _count: { select: { likes: true } },
       },
     })
     if (!pin) return reply.code(404).send({ error: 'not_found' })
+    const [likedByMe, savedByMe] = await Promise.all([
+      prisma.like.findUnique({
+        where: { userId_pinId: { userId: req.user.sub, pinId: id } },
+      }),
+      prisma.save.findUnique({
+        where: { userId_pinId: { userId: req.user.sub, pinId: id } },
+      }),
+    ])
     return {
       pin: {
         ...shapePin(pin),
         mediaPath: pin.mediaPath,
-        description: pin.description,
+        likedByMe: !!likedByMe,
+        savedByMe: !!savedByMe,
         tags: pin.tags.map((t) => ({ slug: t.tag.slug, label: t.tag.label })),
       },
     }
+  })
+
+  // ---------- лайки ----------
+
+  app.post('/pins/:id/like', { preHandler: [app.authenticate] }, async (req, reply) => {
+    const { id } = req.params as { id: string }
+    const pin = await prisma.pin.findUnique({ where: { id } })
+    if (!pin) return reply.code(404).send({ error: 'not_found' })
+    await prisma.like.upsert({
+      where: { userId_pinId: { userId: req.user.sub, pinId: id } },
+      create: { userId: req.user.sub, pinId: id },
+      update: {},
+    })
+    return { likes: await prisma.like.count({ where: { pinId: id } }), likedByMe: true }
+  })
+
+  app.delete('/pins/:id/like', { preHandler: [app.authenticate] }, async (req, reply) => {
+    const { id } = req.params as { id: string }
+    await prisma.like.deleteMany({ where: { userId: req.user.sub, pinId: id } })
+    return { likes: await prisma.like.count({ where: { pinId: id } }), likedByMe: false }
+  })
+
+  // ---------- сохранения ----------
+
+  app.post('/pins/:id/save', { preHandler: [app.authenticate] }, async (req, reply) => {
+    const { id } = req.params as { id: string }
+    const pin = await prisma.pin.findUnique({ where: { id } })
+    if (!pin) return reply.code(404).send({ error: 'not_found' })
+    await prisma.save.upsert({
+      where: { userId_pinId: { userId: req.user.sub, pinId: id } },
+      create: { userId: req.user.sub, pinId: id },
+      update: {},
+    })
+    return { savedByMe: true }
+  })
+
+  app.delete('/pins/:id/save', { preHandler: [app.authenticate] }, async (req, reply) => {
+    const { id } = req.params as { id: string }
+    await prisma.save.deleteMany({ where: { userId: req.user.sub, pinId: id } })
+    return { savedByMe: false }
+  })
+
+  // ---------- репины ----------
+
+  app.post('/pins/:id/repin', { preHandler: [app.authenticate] }, async (req, reply) => {
+    const { id } = req.params as { id: string }
+    const original = await prisma.pin.findUnique({ where: { id } })
+    if (!original) return reply.code(404).send({ error: 'not_found' })
+
+    const repin = await prisma.pin.create({
+      data: {
+        authorId: req.user.sub,
+        mediaPath: original.mediaPath,
+        thumbPath: original.thumbPath,
+        width: original.width,
+        height: original.height,
+        kind: original.kind,
+        title: original.title,
+        isSensitive: original.isSensitive,
+        repinOfId: original.id,
+        tags: {
+          create: (
+            await prisma.pinTag.findMany({ where: { pinId: original.id } })
+          ).map((t) => ({
+            tag: { connect: { id: t.tagId } },
+          })),
+        },
+      },
+      include: PIN_INCLUDE,
+    })
+    return reply.code(201).send({ pin: shapePin(repin) })
+  })
+
+  // ---------- комменты ----------
+
+  app.get('/pins/:id/comments', { preHandler: [app.authenticate] }, async (req) => {
+    const { id } = req.params as { id: string }
+    const comments = await prisma.comment.findMany({
+      where: { pinId: id },
+      orderBy: { createdAt: 'asc' },
+      take: 100,
+      include: { user: { select: { username: true } } },
+    })
+    return {
+      comments: comments.map((c) => ({
+        id: c.id,
+        body: c.body,
+        createdAt: c.createdAt.toISOString(),
+        username: c.user.username,
+      })),
+    }
+  })
+
+  app.post('/pins/:id/comments', { preHandler: [app.authenticate] }, async (req, reply) => {
+    const { id } = req.params as { id: string }
+    const bodyRaw = typeof (req.body as { body?: unknown })?.body === 'string' ? (req.body as { body: string }).body : ''
+    const body = bodyRaw.trim().slice(0, 500)
+    if (!body) return reply.code(400).send({ error: 'bad_request' })
+    const pin = await prisma.pin.findUnique({ where: { id } })
+    if (!pin) return reply.code(404).send({ error: 'not_found' })
+    const c = await prisma.comment.create({
+      data: { pinId: id, userId: req.user.sub, body },
+      include: { user: { select: { username: true } } },
+    })
+    return reply
+      .code(201)
+      .send({ comment: { id: c.id, body: c.body, createdAt: c.createdAt.toISOString(), username: c.user.username } })
   })
 }
 

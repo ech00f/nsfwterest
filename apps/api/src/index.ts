@@ -8,6 +8,8 @@ import path from 'node:path'
 import { mkdirSync } from 'node:fs'
 import { authRoutes } from './routes/auth'
 import { pinRoutes } from './routes/pins'
+import { boardRoutes } from './routes/boards'
+import { userRoutes } from './routes/users'
 import './types'
 
 const STORAGE_ROOT = path.resolve(process.cwd(), 'storage')
@@ -51,6 +53,8 @@ app.get('/health', () => ({ ok: true }))
 
 await app.register(authRoutes, { prefix: '/auth' })
 await app.register(pinRoutes)
+await app.register(boardRoutes)
+await app.register(userRoutes)
 
 const port = Number(process.env.PORT ?? 4000)
 await app.listen({ port, host: '0.0.0.0' })
