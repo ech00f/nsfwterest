@@ -22,7 +22,7 @@ export function Boards() {
   useEffect(() => {
     api<{ boards: BoardSummary[] }>('/boards/my')
       .then((r) => setBoards(r.boards))
-      .catch(() => setError('борды не загрузились'))
+      .catch(() => setError('подборки не загрузились'))
     api<FeedResponse>('/users/me/saves')
       .then((r) => setSaved(r.pins))
       .catch(() => {})
@@ -40,18 +40,18 @@ export function Boards() {
       setBoards([r.board, ...boards])
       setDraft('')
     } catch {
-      setError('борд с таким названием уже есть')
+      setError('подборка с таким названием уже есть')
     }
   }
 
   return (
     <div className="page">
       <header className="boards-head">
-        <h2 className="empty__title">МОИ БОРДЫ</h2>
+        <h2 className="empty__title">МОИ ПОДБОРКИ</h2>
         <form className="boards-head__create" onSubmit={createBoard}>
           <input
             className="input"
-            placeholder="название нового борда"
+            placeholder="название новой подборки"
             maxLength={60}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
@@ -89,7 +89,7 @@ export function Boards() {
           ))}
         </div>
       ) : (
-        <p className="mono profile__empty">бордов пока нет. создайте первый сверху.</p>
+        <p className="mono profile__empty">подборок пока нет. создайте первую сверху.</p>
       )}
 
       <section className="boards-saved">
@@ -127,7 +127,7 @@ export function BoardDetail({ id }: { id: string }) {
     setData(null)
     api<BoardDetailData>(`/boards/${id}`)
       .then(setData)
-      .catch(() => setError('борд не найден или приватный'))
+      .catch(() => setError('подборка не найдена или приватная'))
   }, [id])
 
   async function removePin(pinId: string) {
@@ -162,14 +162,14 @@ export function BoardDetail({ id }: { id: string }) {
               <PinCardLink pin={p} index={i} />
               {data.board.isOwner && (
                 <button className="btn btn--ghost board-pin__remove" onClick={() => removePin(p.id)}>
-                  убрать из борда
+                  убрать из подборки
                 </button>
               )}
             </div>
           ))}
         </div>
       ) : (
-        <p className="mono profile__empty">в борде пока пусто</p>
+        <p className="mono profile__empty">в подборкуе пока пусто</p>
       )}
     </div>
   )

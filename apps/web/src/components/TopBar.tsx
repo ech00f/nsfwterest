@@ -22,9 +22,7 @@ export function TopBar({
       <button className="btn" onClick={onUpload}>
         + загрузить
       </button>
-      <button className="btn btn--ghost" onClick={() => navigate('/boards')}>
-        борды
-      </button>
+      <button className="btn btn--ghost" onClick={() => navigate('/boards')}>подборки</button>
       <input className="topbar__search" placeholder="поиск — следующий этап" disabled readOnly />
       <label className="mono topbar__safe">
         <input

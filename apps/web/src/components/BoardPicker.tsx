@@ -20,7 +20,7 @@ export function BoardPicker({ pinId, onClose }: { pinId: string; onClose: () => 
   useEffect(() => {
     api<{ boards: BoardSummary[] }>('/boards/my')
       .then((r) => setBoards(r.boards))
-      .catch(() => setError('борды не загрузились'))
+      .catch(() => setError('подборки не загрузились'))
   }, [])
 
   async function addTo(boardId: string) {
@@ -43,7 +43,7 @@ export function BoardPicker({ pinId, onClose }: { pinId: string; onClose: () => 
       setDraft('')
       await addTo(r.board.id)
     } catch {
-      setError('борд с таким названием уже есть')
+      setError('подборка с таким названием уже есть')
     } finally {
       setBusy(false)
     }
@@ -58,7 +58,7 @@ export function BoardPicker({ pinId, onClose }: { pinId: string; onClose: () => 
     >
       <div className="modal__panel">
         <div className="modal__head">
-          <span className="mono">сохранить в борд</span>
+          <span className="mono">сохранить в подборку</span>
           <button className="btn btn--ghost" onClick={onClose}>
             закрыть
           </button>
@@ -87,13 +87,13 @@ export function BoardPicker({ pinId, onClose }: { pinId: string; onClose: () => 
               </span>
             </button>
           ))}
-          {boards.length === 0 && <p className="mono">бордов пока нет — создайте ниже</p>}
+          {boards.length === 0 && <p className="mono">подборок пока нет — создайте ниже</p>}
         </div>
 
         <form className="boardpicker__create" onSubmit={createBoard}>
           <input
             className="input"
-            placeholder="название нового борда"
+            placeholder="название новой подборки"
             maxLength={60}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}

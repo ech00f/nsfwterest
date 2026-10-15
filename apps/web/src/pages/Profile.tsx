@@ -86,7 +86,7 @@ export function Profile({ username }: { username: string }) {
 
       {boards.length > 0 && (
         <section className="profile__boards">
-          <p className="mono profile__section-title">борды</p>
+          <p className="mono profile__section-title">подборки</p>
           <div className="boards-grid">
             {boards.map((b) => (
               <button className="boardcard" key={b.id} onClick={() => navigate(`/board/${b.id}`)}>

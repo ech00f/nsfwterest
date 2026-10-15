@@ -24,7 +24,8 @@ export class ApiError extends Error {
 async function request(path: string, init: RequestInit): Promise<Response> {
   const headers = new Headers(init.headers)
   if (authToken) headers.set('authorization', `Bearer ${authToken}`)
-  if (!(init.body instanceof FormData) && !headers.has('content-type'))
+  // content-type только когда есть тело: fastify отвечает 400 на пустой json
+  if (init.body && !(init.body instanceof FormData) && !headers.has('content-type'))
     headers.set('content-type', 'application/json')
   return fetch(BASE + path, { ...init, headers })
 }

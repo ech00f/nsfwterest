@@ -17,6 +17,16 @@ mkdirSync(STORAGE_ROOT, { recursive: true })
 
 const app = Fastify({ logger: true })
 
+// пустое тело с json content-type = {} (кнопки без payload не должны падать)
+app.addContentTypeParser('application/json', { parseAs: 'string' }, (_req, body, done) => {
+  if (body === '' || body === undefined) return done(null, {})
+  try {
+    done(null, JSON.parse(body as string))
+  } catch (err) {
+    done(err as Error)
+  }
+})
+
 await app.register(cors, { origin: true })
 await app.register(cookie)
 await app.register(jwt, { secret: process.env.JWT_SECRET ?? 'dev-secret' })

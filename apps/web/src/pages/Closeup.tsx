@@ -47,20 +47,30 @@ export function Closeup({ id, user }: { id: string; user: PublicUser }) {
 
   async function toggleLike() {
     if (!pin) return
-    const r = await api<{ likes: number; likedByMe: boolean }>(
-      `/pins/${pin.id}/like`,
-      { method: pin.likedByMe ? 'DELETE' : 'POST' },
-    )
-    setPin({ ...pin, likes: r.likes, likedByMe: r.likedByMe })
+    try {
+      const r = await api<{ likes: number; likedByMe: boolean }>(
+        `/pins/${pin.id}/like`,
+        { method: pin.likedByMe ? 'DELETE' : 'POST' },
+      )
+      setPin({ ...pin, likes: r.likes, likedByMe: r.likedByMe })
+      setError(null)
+    } catch {
+      setError('лайк не прошёл — попробуй ещё раз')
+    }
   }
 
   async function toggleSave() {
     if (!pin) return
-    const r = await api<{ savedByMe: boolean }>(
-      `/pins/${pin.id}/save`,
-      { method: pin.savedByMe ? 'DELETE' : 'POST' },
-    )
-    setPin({ ...pin, savedByMe: r.savedByMe })
+    try {
+      const r = await api<{ savedByMe: boolean }>(
+        `/pins/${pin.id}/save`,
+        { method: pin.savedByMe ? 'DELETE' : 'POST' },
+      )
+      setPin({ ...pin, savedByMe: r.savedByMe })
+      setError(null)
+    } catch {
+      setError('сохранение не прошло — попробуй ещё раз')
+    }
   }
 
   async function repin() {
@@ -75,11 +85,16 @@ export function Closeup({ id, user }: { id: string; user: PublicUser }) {
 
   async function toggleFollow() {
     if (!pin || pin.author.username === user.username) return
-    const r = await api<{ isFollowing: boolean }>(
-      `/users/${pin.author.username}/follow`,
-      { method: isFollowing ? 'DELETE' : 'POST' },
-    )
-    setIsFollowing(r.isFollowing)
+    try {
+      const r = await api<{ isFollowing: boolean }>(
+        `/users/${pin.author.username}/follow`,
+        { method: isFollowing ? 'DELETE' : 'POST' },
+      )
+      setIsFollowing(r.isFollowing)
+      setError(null)
+    } catch {
+      setError('подписка не сработала — попробуй ещё раз')
+    }
   }
 
   async function submitComment(e: FormEvent) {
@@ -149,7 +164,7 @@ export function Closeup({ id, user }: { id: string; user: PublicUser }) {
               {pin.savedByMe ? 'сохранено' : 'сохранить'}
             </button>
             <button className="btn" onClick={() => setBoardOpen(true)}>
-              в борд
+              в подборку
             </button>
             <button className="btn" onClick={repin} disabled={repinned || mine}>
               {repinned ? 'репинут' : 'репин'}
