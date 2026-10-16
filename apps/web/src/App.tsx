@@ -102,7 +102,7 @@ function Shell({ user, onLogout }: { user: PublicUser; onLogout: () => void }) {
       />
 
       <ErrorBoundary>
-        {route.name === 'feed' && <Feed user={user} safeMode={safeMode} reloadKey={reloadKey} />}
+        {route.name === 'feed' && <Feed safeMode={safeMode} reloadKey={reloadKey} />}
         {route.name === 'pin' && <Closeup id={route.id} user={user} />}
         {route.name === 'user' && <Profile username={route.username} />}
         {route.name === 'boards' && <Boards />}

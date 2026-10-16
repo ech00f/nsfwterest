@@ -67,6 +67,7 @@ export const userRoutes: FastifyPluginAsync = async (app) => {
     const rows = await prisma.pin.findMany({
       where: {
         authorId: user.id,
+        reportsCount: { lt: 5 },
         ...(cursor ? afterCursor(cursor) : {}),
       },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
@@ -114,6 +115,10 @@ export const userRoutes: FastifyPluginAsync = async (app) => {
     const target = await prisma.user.findUnique({ where: { username } })
     if (!target) return reply.code(404).send({ error: 'not_found' })
     if (target.id === req.user.sub) return reply.code(400).send({ error: 'self_follow' })
+    const existing = await prisma.follow.findUnique({
+      where: { followerId_followeeId: { followerId: req.user.sub, followeeId: target.id } },
+    })
+    if (!existing) await notify(target.id, req.user.sub, 'follow')
     await prisma.follow.upsert({
       where: {
         followerId_followeeId: { followerId: req.user.sub, followeeId: target.id },

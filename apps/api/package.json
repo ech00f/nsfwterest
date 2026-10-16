@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "db:push": "prisma db push",
-    "db:generate": "prisma generate"
+    "db:generate": "prisma generate",
+    "start": "tsx src/index.ts"
   },
   "dependencies": {
     "@fastify/cors": "^10.0.1",
@@ -17,12 +18,13 @@
     "@fastify/cookie": "^11.0.1",
     "@fastify/multipart": "^9.0.1",
     "@fastify/static": "^8.0.3",
-    "sharp": "^0.33.2"
+    "sharp": "^0.33.2",
+    "tsx": "^4.19.2",
+    "dotenv": "^17.2.3"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",
     "prisma": "^6.2.1",
-    "tsx": "^4.19.2",
     "typescript": "^5.7.2"
   }
 }

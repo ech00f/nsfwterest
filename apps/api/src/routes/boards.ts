@@ -17,13 +17,20 @@ export const boardRoutes: FastifyPluginAsync = async (app) => {
     })
     if (exists) return reply.code(409).send({ error: 'board_exists' })
 
-    const board = await prisma.board.create({
-      data: {
-        ownerId: req.user.sub,
-        title: parsed.data.title,
-        isPrivate: parsed.data.isPrivate,
-      },
-    })
+    let board
+    try {
+      board = await prisma.board.create({
+        data: {
+          ownerId: req.user.sub,
+          title: parsed.data.title,
+          isPrivate: parsed.data.isPrivate,
+        },
+      })
+    } catch (e) {
+      if ((e as { code?: string }).code === 'P2002')
+        return reply.code(409).send({ error: 'board_exists' })
+      throw e
+    }
     return reply.code(201).send({
       board: { id: board.id, title: board.title, isPrivate: board.isPrivate, pins: 0, cover: null },
     })

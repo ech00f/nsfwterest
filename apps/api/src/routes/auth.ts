@@ -20,11 +20,13 @@ function publicUser(u: { id: string; username: string; createdAt: Date }) {
 
 // медиа раздаются по http без заголовков авторизации (теги <img>),
 // поэтому вместе с токеном выдаём httpOnly cookie на /media
-function setMediaCookie(app: any, reply: any, token: string) {
+// secure-флаг только за https — иначе браузер молча выбросит cookie
+function setMediaCookie(reply: any, token: string) {
   reply.setCookie('nsfw_media', token, {
     path: '/media',
     httpOnly: true,
     sameSite: 'lax',
+    secure: process.env.COOKIE_SECURE === 'true',
     maxAge: 60 * 60 * 24 * 30,
   })
 }
@@ -46,7 +48,7 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
     const passwordHash = await bcrypt.hash(normalizeMnemonic(mnemonic), 10)
     const user = await prisma.user.create({ data: { username, passwordHash } })
     const token = app.jwt.sign({ sub: user.id, username: user.username })
-    setMediaCookie(app, reply, token)
+    setMediaCookie(reply, token)
     return { token, user: publicUser(user), mnemonic }
   })
 
@@ -55,10 +57,15 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
     if (!parsed.success) return reply.code(400).send({ error: 'bad_request' })
 
     const user = await prisma.user.findUnique({ where: { username: parsed.data.username } })
-    const ok = user && (await bcrypt.compare(normalizeMnemonic(parsed.data.mnemonic), user.passwordHash))
+    const DUMMY_HASH = '$2a$10$N9qo8uLOickgx2ZMRZ4Mye1QaG6mZg3Zg2G9yKq9vKq7vKq7vKq7u'
+    const matched = await bcrypt.compare(
+      normalizeMnemonic(parsed.data.mnemonic),
+      user?.passwordHash ?? DUMMY_HASH,
+    )
+    const ok = !!user && matched
     if (ok) {
       const token = app.jwt.sign({ sub: user!.id, username: user!.username })
-      setMediaCookie(app, reply, token)
+      setMediaCookie(reply, token)
       return { token, user: publicUser(user!) }
     }
 
@@ -70,7 +77,7 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
 
   app.post('/refresh', { preHandler: [app.authenticate] }, async (req, reply) => {
     const token = app.jwt.sign({ sub: req.user.sub, username: req.user.username })
-    setMediaCookie(app, reply, token)
+    setMediaCookie(reply, token)
     return { token }
   })
 

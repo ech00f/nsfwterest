@@ -15,7 +15,6 @@ export function Feed({
   safeMode,
   reloadKey,
 }: {
-  user: unknown
   safeMode: boolean
   reloadKey: number
 }) {
