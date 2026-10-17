@@ -41,13 +41,20 @@ async function sendText(text: string, keyboard?: Keyboard) {
   })
 }
 
+// меню — текст, карточки пинов — фото с подписью: редактируем то, что есть
 async function tgEdit(messageId: number, text: string, keyboard?: Keyboard) {
-  await tg('editMessageText', {
+  const params = {
     chat_id: ADMIN_CHAT,
     message_id: messageId,
-    text,
     ...(keyboard ? { reply_markup: keyboard } : {}),
-  })
+  }
+  const asText = await tg('editMessageText', { ...params, text })
+  if (asText.ok) return
+  const asCaption = await tg('editMessageCaption', { ...params, caption: text })
+  if (!asCaption.ok) {
+    // не текст и не подпись (например, стикер) — шлём новым сообщением
+    await sendText(text, keyboard)
+  }
 }
 
 async function sendFileTg(method: 'sendPhoto' | 'sendDocument', file: string, caption: string) {
@@ -819,7 +826,7 @@ async function main() {
         result?: {
           update_id: number
           message?: { chat: { id: number }; text?: string }
-          callback_query?: { data: string; message: { message_id: number; chat: { id: number } } }
+          callback_query?: { id: string; data: string; message: { message_id: number; chat: { id: number } } }
         }[]
       }
       if (!data.ok || !data.result) {
@@ -830,6 +837,8 @@ async function main() {
         offset = upd.update_id + 1
         if (upd.callback_query) {
           if (String(upd.callback_query.message.chat.id) !== ADMIN_CHAT) continue
+          // снимаем «часики» с кнопки сразу
+          tg('answerCallbackQuery', { callback_query_id: upd.callback_query.id }).catch(() => {})
           await routeCallback(upd.callback_query.data, upd.callback_query.message.message_id)
         }
         if (upd.message?.text) {
