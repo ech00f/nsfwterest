@@ -4,6 +4,7 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import sharp from 'sharp'
 import { prisma } from '../db'
+import { agedGuard } from '../guards'
 import { slugify } from '../slug'
 import { tagImage } from '../tagger'
 import { rateLimit } from '../ratelimit'
@@ -162,7 +163,7 @@ export const pinRoutes: FastifyPluginAsync = async (app) => {
     }
   })
 
-  app.post('/pins', { preHandler: [app.authenticate] }, async (req, reply) => {
+  app.post('/pins', { preHandler: [app.authenticate, agedGuard] }, async (req, reply) => {
     if (!rateLimit(`upload:${req.user.sub}`, 30, 3_600_000))
       return reply.code(429).send({ error: 'rate_limited' })
 
@@ -283,7 +284,7 @@ export const pinRoutes: FastifyPluginAsync = async (app) => {
 
   // ---------- лайки ----------
 
-  app.post('/pins/:id/like', { preHandler: [app.authenticate] }, async (req, reply) => {
+  app.post('/pins/:id/like', { preHandler: [app.authenticate, agedGuard] }, async (req, reply) => {
     if (!rateLimit(`like:${req.user.sub}`, 120, 60_000))
       return reply.code(429).send({ error: 'rate_limited' })
     const { id } = req.params as { id: string }
@@ -309,7 +310,7 @@ export const pinRoutes: FastifyPluginAsync = async (app) => {
 
   // ---------- сохранения ----------
 
-  app.post('/pins/:id/save', { preHandler: [app.authenticate] }, async (req, reply) => {
+  app.post('/pins/:id/save', { preHandler: [app.authenticate, agedGuard] }, async (req, reply) => {
     if (!rateLimit(`save:${req.user.sub}`, 120, 60_000))
       return reply.code(429).send({ error: 'rate_limited' })
     const { id } = req.params as { id: string }
@@ -331,7 +332,7 @@ export const pinRoutes: FastifyPluginAsync = async (app) => {
 
   // ---------- репины ----------
 
-  app.post('/pins/:id/repin', { preHandler: [app.authenticate] }, async (req, reply) => {
+  app.post('/pins/:id/repin', { preHandler: [app.authenticate, agedGuard] }, async (req, reply) => {
     if (!rateLimit(`repin:${req.user.sub}`, 20, 3_600_000))
       return reply.code(429).send({ error: 'rate_limited' })
     const { id } = req.params as { id: string }
@@ -396,7 +397,7 @@ export const pinRoutes: FastifyPluginAsync = async (app) => {
     }
   })
 
-  app.post('/pins/:id/report', { preHandler: [app.authenticate] }, async (req, reply) => {
+  app.post('/pins/:id/report', { preHandler: [app.authenticate, agedGuard] }, async (req, reply) => {
     if (!rateLimit(`report:${req.user.sub}`, 10, 3_600_000))
       return reply.code(429).send({ error: 'rate_limited' })
     const { id } = req.params as { id: string }
@@ -419,7 +420,7 @@ export const pinRoutes: FastifyPluginAsync = async (app) => {
     return reply.code(201).send({ reported: true, reportsCount: reports?.reportsCount ?? 1 })
   })
 
-  app.post('/pins/:id/comments', { preHandler: [app.authenticate] }, async (req, reply) => {
+  app.post('/pins/:id/comments', { preHandler: [app.authenticate, agedGuard] }, async (req, reply) => {
     if (!rateLimit(`comment:${req.user.sub}`, 30, 600_000))
       return reply.code(429).send({ error: 'rate_limited' })
     const { id } = req.params as { id: string }

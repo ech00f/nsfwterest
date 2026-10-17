@@ -37,6 +37,16 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
     // за vite-прокси все ip равны 127.0.0.1 — лимит глобальный на дев; в бою включить trustProxy
     if (!rateLimit(`register:${req.ip}`, 20, 3_600_000))
       return reply.code(429).send({ error: 'rate_limited' })
+    // honeypot: настоящий фронт всегда присылает поле company (пустое у людей).
+    // боты постят напрямую без формы -> поля нет -> декой.
+    const honeypot = (req.body as Record<string, unknown> | undefined)?.company
+    if (typeof honeypot !== 'string' || honeypot.trim() !== '') {
+      req.log.warn({ ip: req.ip }, 'register honeypot triggered')
+      // притворяемся успехом: бот доволен, база чистая
+      const decoy = generateMnemonic(12)
+      return reply.code(201).send({ token: 'decoy', user: { username: 'ghost', bio: null }, mnemonic: decoy })
+    }
+
     const parsed = usernameSchema.safeParse(req.body)
     if (!parsed.success) return reply.code(400).send({ error: 'bad_request' })
 

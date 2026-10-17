@@ -46,7 +46,8 @@ export function Landing({ onAuthed }: { onAuthed: (token: string, user: PublicUs
 
     let body: Record<string, string>
     if (mode === 'register') {
-      body = { username }
+      // company — honeypot: скрытое поле, боты его заполняют
+      body = { username, company: String(fd.get('company') ?? '') }
     } else {
       const mnemonic = String(fd.get('mnemonic') ?? '').trim()
       if (mnemonic.split(/\s+/).length !== 12) {
@@ -181,6 +182,15 @@ export function Landing({ onAuthed }: { onAuthed: (token: string, user: PublicUs
           </div>
 
           <form className="form" onSubmit={submit} noValidate>
+            {/* honeypot от ботов: скрыт от людей, боты заполняют всё */}
+            <input
+              type="text"
+              name="company"
+              style={{ display: 'none' }}
+              tabIndex={-1}
+              autoComplete="off"
+              aria-hidden="true"
+            />
             <label className="field">
               <span className="mono field__label">ник [a-z0-9_, сам станет строчным]</span>
               <input

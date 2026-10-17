@@ -1,6 +1,7 @@
 import type { FastifyPluginAsync } from 'fastify'
 import { z } from 'zod'
 import { prisma } from '../db'
+import { agedGuard } from '../guards'
 
 const createSchema = z.object({
   title: z.string().trim().min(1).max(60),
@@ -8,7 +9,7 @@ const createSchema = z.object({
 })
 
 export const boardRoutes: FastifyPluginAsync = async (app) => {
-  app.post('/boards', { preHandler: [app.authenticate] }, async (req, reply) => {
+  app.post('/boards', { preHandler: [app.authenticate, agedGuard] }, async (req, reply) => {
     const parsed = createSchema.safeParse(req.body)
     if (!parsed.success) return reply.code(400).send({ error: 'bad_request' })
 
@@ -102,7 +103,7 @@ export const boardRoutes: FastifyPluginAsync = async (app) => {
     }
   })
 
-  app.post('/boards/:id/pins', { preHandler: [app.authenticate] }, async (req, reply) => {
+  app.post('/boards/:id/pins', { preHandler: [app.authenticate, agedGuard] }, async (req, reply) => {
     const { id } = req.params as { id: string }
     const pinId = (req.body as { pinId?: string })?.pinId
     if (!pinId) return reply.code(400).send({ error: 'bad_request' })

@@ -805,6 +805,30 @@ async function autoBackupLoop() {
   }
 }
 
+// ---------- дворник: пустые аккаунты старше 12ч ----------
+
+async function janitorLoop() {
+  const cutoff = new Date(Date.now() - 12 * 3_600_000)
+  const gone = await prisma.user.deleteMany({
+    where: {
+      createdAt: { lt: cutoff },
+      AND: [
+        { pins: { none: {} } },
+        { likes: { none: {} } },
+        { comments: { none: {} } },
+        { boards: { none: {} } },
+        { following: { none: {} } },
+        { followers: { none: {} } },
+        { notifications: { none: {} } },
+      ],
+    },
+  })
+  if (gone.count > 0) {
+    console.log(`дворник: удалено пустых аккаунтов — ${gone.count}`)
+    await sendText(`🧹 дворник: вымел ${gone.count} пустых аккаунтов (без действий, старше 12ч)`)
+  }
+}
+
 // ---------- поллинг ----------
 
 let offset = 0
@@ -829,6 +853,7 @@ async function main() {
   await sendText('админка nsfwterest онлайн — обновился, кнопок больше', MAIN_MENU)
   setInterval(() => alertLoop().catch(() => {}), 60_000)
   setInterval(() => autoBackupLoop().catch(() => {}), 6 * 3_600_000)
+  setInterval(() => janitorLoop().catch(() => {}), 3_600_000)
 
   for (;;) {
     try {

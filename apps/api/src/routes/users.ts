@@ -1,5 +1,6 @@
 import type { FastifyPluginAsync } from 'fastify'
 import { prisma } from '../db'
+import { agedGuard } from '../guards'
 import { afterCursor, encodeCursor, PAGE, PIN_INCLUDE, shapePin } from './pins'
 import { notify } from '../notify'
 
@@ -110,7 +111,7 @@ export const userRoutes: FastifyPluginAsync = async (app) => {
     }
   })
 
-  app.post('/users/:username/follow', { preHandler: [app.authenticate] }, async (req, reply) => {
+  app.post('/users/:username/follow', { preHandler: [app.authenticate, agedGuard] }, async (req, reply) => {
     const { username } = req.params as { username: string }
     const target = await prisma.user.findUnique({ where: { username } })
     if (!target) return reply.code(404).send({ error: 'not_found' })
