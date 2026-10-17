@@ -1165,3 +1165,14 @@ input:disabled {
 .agegate__btn {
   align-self: stretch;
 }
+
+/* ---------- подсказка автотегирования ---------- */
+
+.upload__autohint {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.6;
+  letter-spacing: 0.04em;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}

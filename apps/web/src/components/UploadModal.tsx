@@ -49,8 +49,7 @@ export function UploadModal({
       await uploadPin(file, {
         title: String(fd.get('title') ?? ''),
         description: String(fd.get('description') ?? ''),
-        tags: String(fd.get('tags') ?? ''),
-        isSensitive: fd.get('isSensitive') === 'on',
+
       })
       onUploaded()
     } catch (err) {
@@ -112,15 +111,9 @@ export function UploadModal({
             <textarea name="description" className="input input--area" rows={2} maxLength={500} />
           </label>
 
-          <label className="field">
-            <span className="mono field__label">теги [через запятую]</span>
-            <input name="tags" className="input" placeholder="арт, аниме, киберпанк" />
-          </label>
-
-          <label className="mono topbar__safe field">
-            <input type="checkbox" name="isSensitive" defaultChecked /> sensitive — скрывать в safe
-            mode
-          </label>
+          <p className="mono upload__autohint">
+            теги и разметка 18+ расставляются нейросетью автоматически — сразу после публикации
+          </p>
 
           {error && <p className="mono form__error">{error}</p>}
 

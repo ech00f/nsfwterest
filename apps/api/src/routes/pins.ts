@@ -4,6 +4,8 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import sharp from 'sharp'
 import { prisma } from '../db'
+import { slugify } from '../slug'
+import { tagImage } from '../tagger'
 import { rateLimit } from '../ratelimit'
 import { notify } from '../notify'
 
@@ -19,32 +21,6 @@ const ALLOWED = new Map<string, { ext: string; kind: 'IMAGE' | 'GIF' }>([
   ['image/webp', { ext: 'webp', kind: 'IMAGE' }],
   ['image/gif', { ext: 'gif', kind: 'GIF' }],
 ])
-
-function slugify(raw: string): string {
-  return raw
-    .toLowerCase()
-    .trim()
-    .replace(/\s+/g, '-')
-    .replace(/[^a-zа-яё0-9-]/gi, '')
-    .replace(/-{2,}/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 32)
-}
-
-function parseTags(input: unknown): { slug: string; label: string }[] {
-  if (typeof input !== 'string') return []
-  const seen = new Set<string>()
-  const out: { slug: string; label: string }[] = []
-  for (const part of input.split(',')) {
-    const label = part.trim().slice(0, 48)
-    const slug = slugify(label)
-    if (!slug || seen.has(slug)) continue
-    seen.add(slug)
-    out.push({ slug, label })
-    if (out.length >= 12) break
-  }
-  return out
-}
 
 function parseCursor(cursor: string | undefined): { at: Date; id: string } | null {
   if (!cursor) return null
@@ -210,8 +186,7 @@ export const pinRoutes: FastifyPluginAsync = async (app) => {
 
     const titleRaw = fields.title ?? ''
     const descriptionRaw = fields.description ?? ''
-    const tags = parseTags(fields.tags)
-    const isSensitive = fields.isSensitive !== 'false'
+    // теги и sensitive-разметку решает модель (wd-swinv2-tagger-v3), юзер не влияет
 
     const buffer = fileBuf
     let meta: sharp.Metadata
@@ -231,6 +206,17 @@ export const pinRoutes: FastifyPluginAsync = async (app) => {
       .resize({ width: THUMB_WIDTH, withoutEnlargement: true })
       .webp({ quality: 80 })
       .toFile(path.join(THUMB_DIR, `${id}.webp`))
+
+    let tags: { slug: string; label: string }[] = []
+    let isSensitive = true // ошибка модели = fail-safe: считаем взрослым
+    try {
+      const t0 = await tagImage(buffer)
+      tags = t0.tags
+      isSensitive = t0.sensitive
+      req.log.info({ rating: t0.rating, tagCount: t0.tags.length }, 'auto-tagged')
+    } catch (e) {
+      req.log.warn({ err: (e as Error).message }, 'tagger failed')
+    }
 
     const pin = await prisma.pin.create({
       data: {
@@ -258,6 +244,7 @@ export const pinRoutes: FastifyPluginAsync = async (app) => {
       include: {
         author: { select: { id: true, username: true } },
         _count: { select: { likes: true } },
+        tags: { include: { tag: true } },
       },
     })
 

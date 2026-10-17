@@ -473,6 +473,7 @@ async function sectionServer() {
         { text: '🔄 рестарт api', callback_data: 'restart' },
         { text: '🧹 пересчитать жалобы', callback_data: 'resync' },
       ],
+      [{ text: '🤖 перетегировать все пины', callback_data: 'retag' }],
       [{ text: '📜 лог ошибок api', callback_data: 'logs' }],
       [{ text: '⬅ меню', callback_data: 'menu' }],
     ]),
@@ -493,6 +494,18 @@ async function doRestart() {
     await sendText('🔄 api перезапущен')
   } catch (e) {
     await sendText(`рестарт не удался: ${(e as Error).message.slice(0, 120)}`)
+  }
+}
+
+async function doRetag() {
+  try {
+    execSync(
+      'cd /root/nsfwterest_project/apps/api && /root/.local/share/pnpm/bin/pnpm exec tsx scripts/retag.ts > /tmp/retag.log 2>&1 &',
+      { timeout: 5_000 },
+    )
+    await sendText('🤖 перетег запущен в фоне — результаты смотри в логе /tmp/retag.log, после окончания fresh-пины покажут новые теги')
+  } catch (e) {
+    await sendText(`перетег не запустился: ${(e as Error).message.slice(0, 120)}`)
   }
 }
 
@@ -594,6 +607,7 @@ async function routeCallback(data: string, msgId: number) {
   if (data === 'logs') return sectionLogs()
   if (data === 'restart') return doRestart()
   if (data === 'resync') return doResync()
+  if (data === 'retag') return doRetag()
   if (data === 'backup') return doBackupNow()
   if (data === 'backups') return sectionBackups()
   if (data.startsWith('bk:')) return sendBackupByIndex(Number(data.split(':')[1]))
