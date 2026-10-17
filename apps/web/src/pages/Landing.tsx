@@ -1,4 +1,7 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+
+// публичный ключ виджета cloudflare turnstile (секретный — только на сервере)
+const TURNSTILE_SITEKEY = '0x4AAAAAAFZemxU7Ju1pez23'
 import { api, ApiError } from '../api'
 import type { AuthResponse, PublicUser } from '@nsfwterest/shared'
 
@@ -26,6 +29,8 @@ export function Landing({ onAuthed }: { onAuthed: (token: string, user: PublicUs
   const [mode, setMode] = useState<Mode>('register')
   const [ageOk, setAgeOk] = useState(() => localStorage.getItem('nsfw_age_ok') === '1')
   const [phase, setPhase] = useState<Phase>('form')
+  const [cfToken, setCfToken] = useState('')
+  const cfBoxRef = useRef<HTMLDivElement>(null)
   const [seed, setSeed] = useState<{ mnemonic: string; token: string; user: PublicUser } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -44,10 +49,15 @@ export function Landing({ onAuthed }: { onAuthed: (token: string, user: PublicUs
       return
     }
 
+    if (mode === 'register' && !cfToken) {
+      setError('проверка cloudflare ещё не прошла — секунду')
+      return
+    }
+
     let body: Record<string, string>
     if (mode === 'register') {
       // company — honeypot: скрытое поле, боты его заполняют
-      body = { username, company: String(fd.get('company') ?? '') }
+      body = { username, company: String(fd.get('company') ?? ''), turnstileToken: cfToken }
     } else {
       const mnemonic = String(fd.get('mnemonic') ?? '').trim()
       if (mnemonic.split(/\s+/).length !== 12) {
@@ -119,6 +129,22 @@ export function Landing({ onAuthed }: { onAuthed: (token: string, user: PublicUs
       </div>
     )
   }
+
+  useEffect(() => {
+    if (phase !== 'form' || !ageOk || mode !== 'register' || !cfBoxRef.current) return
+    const w = window as unknown as { turnstile?: { render: (el: HTMLElement, o: Record<string, unknown>) => string; reset: (id: string) => void } }
+    const t = w.turnstile
+    if (!t || !cfBoxRef.current.childElementCount) {
+      const timer = setInterval(() => {
+        const tt = (window as unknown as { turnstile?: typeof t }).turnstile
+        if (tt && cfBoxRef.current && !cfBoxRef.current.childElementCount) {
+          tt.render(cfBoxRef.current, { sitekey: TURNSTILE_SITEKEY, callback: setCfToken })
+          clearInterval(timer)
+        }
+      }, 300)
+      return () => clearInterval(timer)
+    }
+  }, [phase, ageOk, mode])
 
   return (
     <div className="landing">
@@ -222,6 +248,19 @@ export function Landing({ onAuthed }: { onAuthed: (token: string, user: PublicUs
             )}
 
             {error && <p className="mono form__error">{error}</p>}
+
+            {mode === 'register' && (
+
+              <div className="cfbox">
+
+                <div ref={cfBoxRef} className="cfbox__slot" />
+
+                <p className="mono cfbox__hint">проверка cloudflare — невидимая, если вы человек</p>
+
+              </div>
+
+            )}
+
 
             <button className="btn btn--primary btn--wide" disabled={busy}>
               {busy ? '...' : mode === 'register' ? 'создать аккаунт' : 'войти'}

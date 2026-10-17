@@ -1176,3 +1176,9 @@ input:disabled {
   border-top: 1px solid var(--line);
   padding-top: 12px;
 }
+
+/* ---------- turnstile ---------- */
+
+.cfbox { padding: 0 0 10px; display: flex; flex-direction: column; gap: 6px; }
+.cfbox__slot { min-height: 0; }
+.cfbox__hint { color: var(--muted); font-size: 10px; line-height: 1.5; letter-spacing: 0.04em; }

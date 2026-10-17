@@ -50,6 +50,28 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
     const parsed = usernameSchema.safeParse(req.body)
     if (!parsed.success) return reply.code(400).send({ error: 'bad_request' })
 
+    // turnstile: проверка токена у cloudflare. без TURNSTILE_SECRET (локальная
+    // разработка) проверка пропускается — на проде секрет всегда задан.
+    const TURNSTILE_SECRET = process.env.TURNSTILE_SECRET
+    if (TURNSTILE_SECRET) {
+      const token = (req.body as Record<string, unknown>).turnstileToken
+      if (typeof token !== 'string' || !token) return reply.code(403).send({ error: 'captcha' })
+      try {
+        const fd = new URLSearchParams({ secret: TURNSTILE_SECRET, response: token, remoteip: req.ip })
+        const vr = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
+          method: 'POST',
+          headers: { 'content-type': 'application/x-www-form-urlencoded' },
+          body: fd.toString(),
+          signal: AbortSignal.timeout(6000),
+        })
+        const verdict = (await vr.json()) as { success?: boolean }
+        if (!verdict.success) return reply.code(403).send({ error: 'captcha' })
+      } catch (e) {
+        // сам cloudflare недоступен — не блокируем живых людей
+        req.log.warn({ err: (e as Error).message }, 'turnstile siteverify unreachable')
+      }
+    }
+
     const { username } = parsed.data
     const taken = await prisma.user.findUnique({ where: { username } })
     if (taken) return reply.code(409).send({ error: 'taken' })
