@@ -63,6 +63,7 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
       user?.passwordHash ?? DUMMY_HASH,
     )
     const ok = !!user && matched
+    if (user?.banned) return reply.code(403).send({ error: 'banned' })
     if (ok) {
       const token = app.jwt.sign({ sub: user!.id, username: user!.username })
       setMediaCookie(reply, token)
@@ -83,6 +84,8 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
 
   app.get('/me', { preHandler: [app.authenticate] }, async (req) => {
     const user = await prisma.user.findUnique({ where: { id: req.user.sub } })
+    // забаненный вылетает из сессии на ближайшем /me
+    if (user?.banned) return { user: null }
     return { user: user ? publicUser(user) : null }
   })
 }

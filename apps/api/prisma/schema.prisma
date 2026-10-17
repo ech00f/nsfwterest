@@ -14,6 +14,7 @@ model User {
   passwordHash String
   avatarUrl    String?
   bio          String?
+  banned       Boolean  @default(false)
   createdAt    DateTime @default(now())
 
   pins      Pin[]
@@ -47,7 +48,7 @@ model Pin {
   isSensitive Boolean  @default(true)
   createdAt   DateTime @default(now())
 
-  author   User       @relation(fields: [authorId], references: [id])
+  author   User       @relation(fields: [authorId], references: [id], onDelete: Cascade)
   repinOf  Pin?       @relation("repin", fields: [repinOfId], references: [id])
   repinOfId String?
   repins   Pin[]      @relation("repin")
@@ -72,7 +73,7 @@ model Board {
   isPrivate Boolean  @default(true)
   createdAt DateTime @default(now())
 
-  owner User       @relation(fields: [ownerId], references: [id])
+  owner User       @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   pins  BoardPin[]
 
   @@unique([ownerId, title])

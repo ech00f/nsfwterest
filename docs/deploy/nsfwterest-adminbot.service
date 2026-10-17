@@ -1,0 +1,17 @@
+# systemd-юнит: админ-бот в telegram
+# на сервере: /etc/systemd/system/nsfwterest-adminbot.service
+# env в apps/api/.env: TELEGRAM_BOT_TOKEN, ADMIN_CHAT_ID
+[Unit]
+Description=nsfwterest admin telegram bot
+After=network.target docker.service
+
+[Service]
+Type=simple
+WorkingDirectory=/root/nsfwterest_project/apps/api
+Environment=NODE_ENV=production
+ExecStart=/root/.local/share/pnpm/bin/pnpm exec tsx scripts/admin-bot.ts
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
