@@ -57,6 +57,13 @@ NODE_ENV=production pnpm start # api раздаёт собранный spa на 
 Без `NODE_ENV=production` сервер стартует с дев-допущениями: любой
 cors-источник, детали ошибок наружу, дефолтный секрет допустим.
 
+### За прокси (nginx / cloudflare)
+
+Готовые файлы для сервера: [docs/deploy/nginx-nsfwterest.conf](docs/deploy/nginx-nsfwterest.conf)
+(транспорт на :4000, `/api/` срезается, остальное отдаёт сам api) и
+[docs/deploy/nsfwterest-api.service](docs/deploy/nsfwterest-api.service)
+(systemd-юнит с автостартом). За https включайте `COOKIE_SECURE=true`.
+
 ### Проверки перед выкладкой
 
 ```sh
