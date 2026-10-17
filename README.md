@@ -97,7 +97,7 @@ scp nsfwterest.bundle user@newserver:~/
 
 # на новом сервере
 git clone nsfwterest.bundle nsfwterest && cd nsfwterest
-git remote set-url origin /dev/null   # bundle не должен остаться origin — отвязать
+git remote remove origin   # bundle не должен остаться origin
 ```
 
 Дальше — как в прод-разделе, но по порядку. **Полный сброс данных происходит
