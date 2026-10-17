@@ -63,6 +63,9 @@ await app.register(fastifyStatic, {
 app.addHook('onRequest', async (req: FastifyRequest, reply: FastifyReply) => {
   const url = req.raw.url ?? ''
   if (!url.startsWith('/media/')) return
+  // приватность против кэширующих прокси (cloudflare): медиа персональные,
+  // паблик-кэш раздал бы их без авторизации
+  reply.header('cache-control', 'private, max-age=0')
   const token = req.cookies?.nsfw_media ?? req.headers.authorization?.replace('Bearer ', '')
   if (!token) return reply.code(401).send({ error: 'unauthorized' })
   try {
