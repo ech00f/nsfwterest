@@ -2,15 +2,16 @@ services:
   db:
     image: postgres:16-alpine
     container_name: nsfwterest-db
+    # переживает перезагрузку хоста; гасится только явным docker stop
+    restart: unless-stopped
     environment:
       POSTGRES_USER: nsfwterest
       POSTGRES_PASSWORD: nsfwterest
       POSTGRES_DB: nsfwterest
-    ports:
-      - "5433:5432"
     volumes:
       - dbdata:/var/lib/postgresql/data
       - ./pgsock:/sock
+    # наружу только unix-сокет, tcp не слушает — приложение ходит через ./pgsock
     command: ["postgres", "-c", "unix_socket_directories=/var/run/postgresql,/sock"]
 
 volumes:
