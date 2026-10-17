@@ -56,20 +56,26 @@ export async function api<T>(path: string, opts: { method?: string; body?: unkno
 export async function uploadPin(
   file: File,
   fields: { title: string; description: string },
-): Promise<void> {
+): Promise<string> {
   const fd = new FormData()
   // текстовые поля ДО файла: поля после файла теряются в стриминге multipart
   fd.append('title', fields.title)
   fd.append('description', fields.description)
   fd.append('media', file)
   const res = await request('/pins', { method: 'POST', body: fd })
+  const data = (await res.json().catch(() => null)) as { pin?: { id?: string } } | null
   if (res.status === 401) {
     setToken(null)
     window.dispatchEvent(new Event('auth:logout'))
     throw new ApiError(401, 'unauthorized')
   }
   if (!res.ok) {
-    const data = await res.json().catch(() => ({}))
-    throw new ApiError(res.status, (data as { error?: string }).error ?? 'error')
+    const data2 = (await res.json().catch(() => null)) as { error?: string } | null
+    if (res.status === 429) throw new ApiError(429, data2?.error ?? 'rate_limited')
+    throw new ApiError(res.status, data2?.error ?? 'error')
   }
+  if (!data?.pin?.id) {
+    throw new ApiError(500, 'error')
+  }
+  return data.pin.id
 }

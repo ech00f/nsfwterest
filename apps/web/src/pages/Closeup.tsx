@@ -8,6 +8,7 @@ import { PinCard } from '../components/PinCard'
 
 interface Comment {
   id: string
+  parentId?: string | null
   body: string
   createdAt: string
   username: string
@@ -29,6 +30,7 @@ export function Closeup({ id, user }: { id: string; user: PublicUser }) {
   const [boardOpen, setBoardOpen] = useState(false)
   const [isFollowing, setIsFollowing] = useState(false)
   const [commentDraft, setCommentDraft] = useState('')
+  const [replyTo, setReplyTo] = useState<Comment | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [reported, setReported] = useState(false)
   const [similar, setSimilar] = useState<Pin[]>([])
@@ -258,24 +260,51 @@ export function Closeup({ id, user }: { id: string; user: PublicUser }) {
 
           <div className="comments">
             <p className="mono comments__head">комментарии [{comments.length}]</p>
-            {comments.map((c) => (
-              <div className="comment" key={c.id}>
-                <Avatar username={c.username} size={24} />
-                <span className="mono comment__author">@{c.username}</span>
-                <span className="comment__body">{c.body}</span>
-              </div>
-            ))}
+            {comments
+              .filter((c) => !c.parentId)
+              .map((c) => {
+                const replies = comments.filter((r) => r.parentId === c.id)
+                return (
+                  <div className="comment" key={c.id}>
+                    <Avatar username={c.username} size={24} />
+                    <div className="comment__col">
+                      <span className="mono comment__author">@{c.username}</span>
+                      <span className="comment__body">{c.body}</span>
+                      <button className="mono comment__reply" onClick={() => setReplyTo(c)}>
+                        ответить
+                      </button>
+                      {replies.map((r) => (
+                        <div className="comment comment--reply" key={r.id}>
+                          <Avatar username={r.username} size={20} />
+                          <div className="comment__col">
+                            <span className="mono comment__author">@{r.username}</span>
+                            <span className="comment__body">{r.body}</span>
+                            <button className="mono comment__reply" onClick={() => setReplyTo(r)}>
+                              ответить
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )
+              })}
             {comments.length === 0 && <p className="mono comments__empty">пока тишина</p>}
+            {replyTo && (
+              <p className="mono comment__replying">
+                отвечаете @{replyTo.username} · <button className="comment__reply" onClick={() => setReplyTo(null)}>отменить</button>
+              </p>
+            )}
             <form className="comment__form" onSubmit={submitComment}>
               <input
                 className="input"
-                placeholder="ваш комментарий"
+                placeholder={replyTo ? `ответ @${replyTo.username}` : 'ваш комментарий'}
                 maxLength={500}
                 value={commentDraft}
                 onChange={(e) => setCommentDraft(e.target.value)}
               />
               <button className="btn" disabled={!commentDraft.trim()}>
-                отправить
+                {replyTo ? 'ответить' : 'отправить'}
               </button>
             </form>
           </div>

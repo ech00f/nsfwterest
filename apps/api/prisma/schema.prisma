@@ -145,13 +145,16 @@ model Comment {
   id        String   @id @default(cuid())
   pinId     String
   userId    String
+  parentId  String?
   body      String
   createdAt DateTime @default(now())
 
-  pin  Pin  @relation(fields: [pinId], references: [id], onDelete: Cascade)
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  pin     Pin      @relation(fields: [pinId], references: [id], onDelete: Cascade)
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  parent  Comment? @relation("Replies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies Comment[] @relation("Replies")
 
-  @@unique([userId, pinId])
+  @@index([pinId, parentId])
 }
 
 enum ReportStatus {

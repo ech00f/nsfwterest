@@ -4,6 +4,7 @@ import { prisma } from '../db'
 const KIND_TEXT: Record<string, string> = {
   like: 'лайкнул ваш пин',
   comment: 'прокомментировал ваш пин',
+  reply: 'ответил на ваш коммент',
   repin: 'репинул ваш пин',
   follow: 'подписался на вас',
 }

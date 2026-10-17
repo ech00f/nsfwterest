@@ -390,6 +390,7 @@ export const pinRoutes: FastifyPluginAsync = async (app) => {
     return {
       comments: comments.map((c) => ({
         id: c.id,
+        parentId: c.parentId,
         body: c.body,
         createdAt: c.createdAt.toISOString(),
         username: c.user.username,
@@ -424,19 +425,34 @@ export const pinRoutes: FastifyPluginAsync = async (app) => {
     if (!rateLimit(`comment:${req.user.sub}`, 30, 600_000))
       return reply.code(429).send({ error: 'rate_limited' })
     const { id } = req.params as { id: string }
-    const bodyRaw = typeof (req.body as { body?: unknown })?.body === 'string' ? (req.body as { body: string }).body : ''
+    const payload = (req.body ?? {}) as { body?: unknown; parentId?: unknown }
+    const bodyRaw = typeof payload.body === 'string' ? payload.body : ''
     const body = bodyRaw.trim().slice(0, 500)
     if (!body) return reply.code(400).send({ error: 'bad_request' })
     const pin = await prisma.pin.findUnique({ where: { id } })
     if (!pin) return reply.code(404).send({ error: 'not_found' })
+
+    // ответ: родитель обязан быть комментом этого же пина
+    let parentId: string | null = null
+    if (typeof payload.parentId === 'string' && payload.parentId) {
+      const parent = await prisma.comment.findUnique({ where: { id: payload.parentId } })
+      if (!parent || parent.pinId !== id) return reply.code(400).send({ error: 'bad_parent' })
+      parentId = parent.id
+    }
+
     const c = await prisma.comment.create({
-      data: { pinId: id, userId: req.user.sub, body },
+      data: { pinId: id, userId: req.user.sub, body, parentId },
       include: { user: { select: { username: true } } },
     })
-    await notify(pin.authorId, req.user.sub, 'comment', id)
+    if (!parentId) await notify(pin.authorId, req.user.sub, 'comment', id)
+    // ответ: уведомление автору родительского коммента (если не сам себе)
+    if (parentId) {
+      const parent = await prisma.comment.findUnique({ where: { id: parentId }, select: { userId: true } })
+      if (parent && parent.userId !== req.user.sub) await notify(parent.userId, req.user.sub, 'reply', id)
+    }
     return reply
       .code(201)
-      .send({ comment: { id: c.id, body: c.body, createdAt: c.createdAt.toISOString(), username: c.user.username } })
+      .send({ comment: { id: c.id, parentId: c.parentId, body: c.body, createdAt: c.createdAt.toISOString(), username: c.user.username } })
   })
 
   // ---------- похожие пины: общие теги ----------

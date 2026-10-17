@@ -1,13 +1,17 @@
 import { useRef, useState, type DragEvent, type FormEvent } from 'react'
-import { uploadPin, ApiError } from '../api'
+import { uploadPin, api, ApiError } from '../api'
 
 const errorText: Record<string, string> = {
-  no_file: 'файл не выбран',
+  no_file: 'файлы не выбраны',
   unsupported_type: 'формат не поддерживается: jpeg, png, webp, gif',
   bad_image: 'файл не читается как изображение',
   network: 'нет связи с сервером',
+  rate_limited: 'слишком много загрузок за час — подождите немного',
+  too_early: 'аккаунту меньше минуты — подождите чуть-чуть',
   error: 'ошибка при загрузке, попробуйте ещё раз',
 }
+
+const MAX_BATCH = 10
 
 export function UploadModal({
   onClose,
@@ -16,46 +20,71 @@ export function UploadModal({
   onClose: () => void
   onUploaded: () => void
 }) {
-  const [file, setFile] = useState<File | null>(null)
-  const [preview, setPreview] = useState<string | null>(null)
+  const [files, setFiles] = useState<File[]>([])
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
   const [dragOver, setDragOver] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
 
-  function pick(f: File | null | undefined) {
-    if (!f) return
-    setFile(f)
-    setPreview(URL.createObjectURL(f))
-    setError(null)
+  function pick(list: FileList | null | undefined) {
+    if (!list || list.length === 0) return
+    const picked = [...list].slice(0, MAX_BATCH)
+    if (list.length > MAX_BATCH) {
+      setError(`за раз — до ${MAX_BATCH} файлов, лишние обрезали`)
+    } else {
+      setError(null)
+    }
+    setFiles(picked)
   }
 
   function onDrop(e: DragEvent) {
     e.preventDefault()
     setDragOver(false)
-    pick(e.dataTransfer.files?.[0])
+    pick(e.dataTransfer.files)
   }
 
   async function submit(e: FormEvent) {
     e.preventDefault()
-    if (!file) {
+    if (files.length === 0) {
       setError(errorText.no_file)
       return
     }
     setBusy(true)
     setError(null)
     const fd = new FormData(e.currentTarget as HTMLFormElement)
-    try {
-      await uploadPin(file, {
-        title: String(fd.get('title') ?? ''),
-        description: String(fd.get('description') ?? ''),
+    const title = String(fd.get('title') ?? '').trim()
+    const description = String(fd.get('description') ?? '').trim()
+    const boardTitle = String(fd.get('board') ?? '').trim()
 
-      })
+    // пачка: несколько файлов или явно названная подборка
+    const makeBoard = boardTitle.length > 0 || files.length > 1
+    try {
+      const pinIds: string[] = []
+      for (let i = 0; i < files.length; i++) {
+        setProgress({ done: i, total: files.length })
+        // при пачке название подборки не становится названием каждого пина
+        const pinTitle = makeBoard ? '' : title
+        pinIds.push(await uploadPin(files[i], { title: pinTitle, description }))
+      }
+      if (makeBoard) {
+        setProgress({ done: files.length, total: files.length })
+        const boardName = boardTitle || title || `подборка от ${new Date().toLocaleDateString('ru-RU')}`
+        const board = await api<{ board: { id: string } }>('/boards', {
+          method: 'POST',
+          body: { title: boardName },
+        })
+        for (const pinId of pinIds) {
+          await api(`/boards/${board.board.id}/pins`, { method: 'POST', body: { pinId } })
+        }
+      }
       onUploaded()
     } catch (err) {
       const code = err instanceof ApiError ? err.code : 'error'
       setError(errorText[code] ?? errorText.error)
       setBusy(false)
+    } finally {
+      setProgress(null)
     }
   }
 
@@ -85,19 +114,26 @@ export function UploadModal({
             onDrop={onDrop}
             onClick={() => inputRef.current?.click()}
           >
-            {preview ? (
-              <img className="dropzone__preview" src={preview} alt="" />
-            ) : (
-              <span className="mono">
-                перетащите файл сюда или нажмите — jpeg, png, webp, gif, до 30 мб
+            <span className="mono dropzone__label">
+              {files.length === 0
+                ? 'перетащите файлы сюда или нажмите — jpeg, png, webp, gif, до 30 мб каждый'
+                : `${files.length} ${pluralFiles(files.length)} — до ${MAX_BATCH} за раз`}
+            </span>
+            {files.length === 1 && (
+              <img className="dropzone__preview" src={URL.createObjectURL(files[0])} alt="" />
+            )}
+            {files.length > 1 && (
+              <span className="mono dropzone__names">
+                {files.map((f) => f.name).join(' · ')}
               </span>
             )}
             <input
               ref={inputRef}
               type="file"
               accept="image/jpeg,image/png,image/webp,image/gif"
+              multiple
               hidden
-              onChange={(e) => pick(e.target.files?.[0])}
+              onChange={(e) => pick(e.target.files)}
             />
           </div>
 
@@ -111,17 +147,36 @@ export function UploadModal({
             <textarea name="description" className="input input--area" rows={2} maxLength={500} />
           </label>
 
+          <label className="field">
+            <span className="mono field__label">
+              подборка [если файлов несколько или указано название — паки сложатся в одну подборку]
+            </span>
+            <input name="board" className="input" maxLength={60} />
+          </label>
+
           <p className="mono upload__autohint">
             теги и разметка 18+ расставляются нейросетью автоматически — сразу после публикации
           </p>
 
           {error && <p className="mono form__error">{error}</p>}
 
-          <button className="btn btn--primary btn--wide" disabled={busy || !file}>
-            {busy ? 'загрузка…' : 'опубликовать'}
+          <button className="btn btn--primary btn--wide" disabled={busy || files.length === 0}>
+            {busy
+              ? `загрузка ${progress ? `${progress.done}/${progress.total}…` : '…'}`
+              : files.length > 1
+                ? `опубликовать пачку [${files.length}]`
+                : 'опубликовать'}
           </button>
         </form>
       </div>
     </div>
   )
+}
+
+function pluralFiles(n: number) {
+  const mod10 = n % 10
+  const mod100 = n % 100
+  if (mod10 === 1 && mod100 !== 11) return 'файл'
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return 'файла'
+  return 'файлов'
 }

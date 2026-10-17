@@ -1182,3 +1182,31 @@ input:disabled {
 .cfbox { padding: 0 0 10px; display: flex; flex-direction: column; gap: 6px; }
 .cfbox__slot { min-height: 0; }
 .cfbox__hint { color: var(--muted); font-size: 10px; line-height: 1.5; letter-spacing: 0.04em; }
+
+/* ---------- дерево комментариев ---------- */
+
+.comment { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 10px; }
+.comment__col { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.comment--reply { margin: 8px 0 0; padding-left: 8px; border-left: 1px solid var(--line); }
+.comment__reply {
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: 10px;
+  color: var(--muted);
+  cursor: pointer;
+  text-align: left;
+}
+.comment__reply:hover { color: var(--accent); }
+.comment__replying { font-size: 11px; color: var(--muted); margin: 4px 0; }
+.comment__replying .comment__reply { color: var(--accent); }
+
+/* ---------- переносы в описании ---------- */
+
+.closeup__description { white-space: pre-line; }
+
+/* ---------- дропзона пачки ---------- */
+
+.dropzone { display: flex; flex-direction: column; gap: 8px; align-items: center; justify-content: center; }
+.dropzone__label { font-size: 12px; line-height: 1.5; text-align: center; }
+.dropzone__names { font-size: 10px; color: var(--muted); max-height: 64px; overflow: hidden; line-height: 1.6; }
