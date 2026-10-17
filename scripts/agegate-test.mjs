@@ -1,0 +1,12 @@
+import puppeteer from 'puppeteer-core'
+const browser = await puppeteer.launch({ executablePath: '/usr/bin/chromium', headless: 'new', args: ['--no-sandbox', '--disable-gpu'] })
+const page = await browser.newPage()
+await page.setViewport({ width: 1440, height: 900 })
+await page.goto('https://nsfwterest.xyz/', { waitUntil: 'networkidle2', timeout: 30000 })
+console.log('гейт показан:', await page.evaluate(() => document.body.textContent.includes('мне 18 или больше')))
+console.log('формы нет до подтверждения:', !(await page.$('.form')))
+await page.click('.agegate__btn')
+await new Promise(r => setTimeout(r, 500))
+console.log('форма появилась после 18+:', !!(await page.$('.form')))
+await page.screenshot({ path: 'docs/agegate.png' })
+await browser.close()

@@ -24,6 +24,7 @@ function nickError(raw: string): string | null {
 
 export function Landing({ onAuthed }: { onAuthed: (token: string, user: PublicUser) => void }) {
   const [mode, setMode] = useState<Mode>('register')
+  const [ageOk, setAgeOk] = useState(() => localStorage.getItem('nsfw_age_ok') === '1')
   const [phase, setPhase] = useState<Phase>('form')
   const [seed, setSeed] = useState<{ mnemonic: string; token: string; user: PublicUser } | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -145,6 +146,25 @@ export function Landing({ onAuthed }: { onAuthed: (token: string, user: PublicUs
         </section>
 
         <section className="landing__panel">
+          {!ageOk && (
+            <div className="agegate">
+              <p className="mono agegate__head">18+</p>
+              <p className="mono agegate__text">
+                сайт содержит контент для взрослых. вход — только после подтверждения возраста.
+              </p>
+              <button
+                className="btn agegate__btn"
+                onClick={() => {
+                  localStorage.setItem('nsfw_age_ok', '1')
+                  setAgeOk(true)
+                }}
+              >
+                мне 18 или больше — войти
+              </button>
+            </div>
+          )}
+          {ageOk && (
+          <>
           <div className="tabs">
             <button
               className={mode === 'register' ? 'tab tab--on' : 'tab'}
@@ -203,6 +223,8 @@ export function Landing({ onAuthed }: { onAuthed: (token: string, user: PublicUs
               ? 'аккаунт — это ник и фраза из 12 слов. фраза показывается один раз: сохраните её, восстановления нет.'
               : 'нет аккаунта — создайте: нужен только ник.'}
           </p>
+          </>
+          )}
         </section>
       </main>
 
