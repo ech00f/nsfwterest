@@ -36,6 +36,26 @@ export function Landing({ onAuthed }: { onAuthed: (token: string, user: PublicUs
   const [busy, setBusy] = useState(false)
   const [copied, setCopied] = useState(false)
 
+  useEffect(() => {
+    if (phase !== 'form' || !ageOk || mode !== 'register' || !cfBoxRef.current) return
+    // официальный тестовый sitekey cloudflare (всегда проходит) — чтобы локальная
+    // разработка не зависела от домена виджета
+    const sitekey = location.hostname === 'localhost' ? '1x00000000000000000000AA' : TURNSTILE_SITEKEY
+    const w = window as unknown as { turnstile?: { render: (el: HTMLElement, o: Record<string, unknown>) => string } }
+    if (w.turnstile) {
+      if (!cfBoxRef.current.childElementCount) w.turnstile.render(cfBoxRef.current, { sitekey, callback: setCfToken })
+      return
+    }
+    const timer = setInterval(() => {
+      const tt = (window as unknown as { turnstile?: { render: (el: HTMLElement, o: Record<string, unknown>) => string } }).turnstile
+      if (tt && cfBoxRef.current && !cfBoxRef.current.childElementCount) {
+        tt.render(cfBoxRef.current, { sitekey, callback: setCfToken })
+        clearInterval(timer)
+      }
+    }, 300)
+    return () => clearInterval(timer)
+  }, [phase, ageOk, mode])
+
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     setError(null)
@@ -129,22 +149,6 @@ export function Landing({ onAuthed }: { onAuthed: (token: string, user: PublicUs
       </div>
     )
   }
-
-  useEffect(() => {
-    if (phase !== 'form' || !ageOk || mode !== 'register' || !cfBoxRef.current) return
-    const w = window as unknown as { turnstile?: { render: (el: HTMLElement, o: Record<string, unknown>) => string; reset: (id: string) => void } }
-    const t = w.turnstile
-    if (!t || !cfBoxRef.current.childElementCount) {
-      const timer = setInterval(() => {
-        const tt = (window as unknown as { turnstile?: typeof t }).turnstile
-        if (tt && cfBoxRef.current && !cfBoxRef.current.childElementCount) {
-          tt.render(cfBoxRef.current, { sitekey: TURNSTILE_SITEKEY, callback: setCfToken })
-          clearInterval(timer)
-        }
-      }, 300)
-      return () => clearInterval(timer)
-    }
-  }, [phase, ageOk, mode])
 
   return (
     <div className="landing">
