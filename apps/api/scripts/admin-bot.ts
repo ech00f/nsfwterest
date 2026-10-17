@@ -808,7 +808,7 @@ async function autoBackupLoop() {
 // ---------- дворник: пустые аккаунты старше 12ч ----------
 
 async function janitorLoop() {
-  const cutoff = new Date(Date.now() - 12 * 3_600_000)
+  const cutoff = new Date(Date.now() - 48 * 3_600_000)
   const gone = await prisma.user.deleteMany({
     where: {
       createdAt: { lt: cutoff },
@@ -825,7 +825,7 @@ async function janitorLoop() {
   })
   if (gone.count > 0) {
     console.log(`дворник: удалено пустых аккаунтов — ${gone.count}`)
-    await sendText(`🧹 дворник: вымел ${gone.count} пустых аккаунтов (без действий, старше 12ч)`)
+    await sendText(`🧹 дворник: вымел ${gone.count} пустых аккаунтов (без действий, старше 48ч)`)
   }
 }
 
