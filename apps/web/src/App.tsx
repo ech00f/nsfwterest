@@ -8,12 +8,14 @@ import { Profile } from './pages/Profile'
 import { Boards, BoardDetail } from './pages/Boards'
 import { Search } from './pages/Search'
 import { Notifications } from './pages/Notifications'
+import { About } from './pages/About'
 import { TopBar } from './components/TopBar'
 import { UploadModal } from './components/UploadModal'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { useRoute } from './router'
 
 export function App() {
+  const route = useRoute()
   const [user, setUser] = useState<PublicUser | null>(null)
   const [ready, setReady] = useState(false)
 
@@ -36,8 +38,9 @@ export function App() {
 
   if (!ready) return null
 
-  // auth-стена: без аккаунта — только лендинг, никакого контента
+  // auth-стена: без аккаунта — только лендинг и страница о сайте
   if (!user) {
+    if (route.name === 'about') return <About />
     return (
       <Landing
         onAuthed={(token, u) => {
@@ -108,6 +111,7 @@ function Shell({ user, onLogout }: { user: PublicUser; onLogout: () => void }) {
         {route.name === 'boards' && <Boards />}
         {route.name === 'board' && <BoardDetail id={route.id} />}
         {route.name === 'search' && <Search q={route.q} tag={route.tag} safeMode={safeMode} />}
+        {route.name === 'about' && <About />}
         {route.name === 'notifications' && (
           <Notifications onAllRead={() => window.dispatchEvent(new Event('nsfw:notifs-read'))} />
         )}

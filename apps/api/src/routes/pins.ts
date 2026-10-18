@@ -2,6 +2,7 @@ import type { FastifyPluginAsync, FastifyRequest } from 'fastify'
 import path from 'node:path'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
+import { lookup } from 'node:dns/promises'
 import sharp from 'sharp'
 import { prisma } from '../db'
 import { agedGuard } from '../guards'
@@ -163,6 +164,77 @@ export const pinRoutes: FastifyPluginAsync = async (app) => {
     }
   })
 
+
+// ---------- создание пина из буфера: общий путь загрузки и импорта ----------
+
+type PinMeta = { title: string; description: string }
+
+async function createPinFromBuffer(
+  buffer: Buffer,
+  mimetype: string,
+  authorId: string,
+  meta: PinMeta,
+  log: FastifyRequest['log'],
+) {
+  const allowed = ALLOWED.get(mimetype)
+  if (!allowed) return { code: 415 as const, error: 'unsupported_type' }
+  let m: sharp.Metadata
+  try {
+    m = await sharp(buffer, { animated: false }).metadata()
+  } catch {
+    return { code: 400 as const, error: 'bad_image' }
+  }
+  if (!m.width || !m.height) return { code: 400 as const, error: 'bad_image' }
+
+  const id = randomUUID()
+  const mediaPath = `${MEDIA_PREFIX}/pins/${id}.${allowed.ext}`
+  const thumbPath = `${MEDIA_PREFIX}/thumbs/${id}.webp`
+  await writeFile(path.join(PIN_DIR, `${id}.${allowed.ext}`), buffer)
+  await sharp(buffer, { animated: false })
+    .resize({ width: THUMB_WIDTH, withoutEnlargement: true })
+    .webp({ quality: 80 })
+    .toFile(path.join(THUMB_DIR, `${id}.webp`))
+
+  let tags: { slug: string; label: string }[] = []
+  let isSensitive = true // ошибка модели = fail-safe: считаем взрослым
+  try {
+    const t0 = await tagImage(buffer)
+    tags = t0.tags
+    isSensitive = t0.sensitive
+    log.info({ rating: t0.rating, tagCount: t0.tags.length }, 'auto-tagged')
+  } catch (e) {
+    log.warn({ err: (e as Error).message }, 'tagger failed')
+  }
+
+  const pin = await prisma.pin.create({
+    data: {
+      id,
+      authorId,
+      mediaPath,
+      thumbPath,
+      width: m.width,
+      height: m.height,
+      kind: allowed.kind,
+      title: meta.title.trim().slice(0, 140) || null,
+      description: meta.description.trim().slice(0, 500) || null,
+      isSensitive,
+      tags: {
+        create: tags.map((t) => ({
+          tag: {
+            connectOrCreate: { where: { slug: t.slug }, create: { slug: t.slug, label: t.label } },
+          },
+        })),
+      },
+    },
+    include: {
+      author: { select: { id: true, username: true } },
+      _count: { select: { likes: true } },
+      tags: { include: { tag: true } },
+    },
+  })
+  return { code: 201 as const, pin: shapePin(pin) }
+}
+
   app.post('/pins', { preHandler: [app.authenticate, agedGuard] }, async (req, reply) => {
     if (!rateLimit(`upload:${req.user.sub}`, 30, 3_600_000))
       return reply.code(429).send({ error: 'rate_limited' })
@@ -182,74 +254,116 @@ export const pinRoutes: FastifyPluginAsync = async (app) => {
     }
     if (!fileBuf) return reply.code(400).send({ error: 'no_file' })
 
-    const allowed = ALLOWED.get(mimetype)
-    if (!allowed) return reply.code(415).send({ error: 'unsupported_type' })
+    const result = await createPinFromBuffer(
+      fileBuf,
+      mimetype,
+      req.user.sub,
+      { title: fields.title ?? '', description: fields.description ?? '' },
+      req.log,
+    )
+    if ('error' in result) return reply.code(result.code).send({ error: result.error })
+    return reply.code(201).send({ pin: result.pin })
+  })
 
-    const titleRaw = fields.title ?? ''
-    const descriptionRaw = fields.description ?? ''
-    // теги и sensitive-разметку решает модель (wd-swinv2-tagger-v3), юзер не влияет
+  // ---------- импорт по ссылке ----------
 
-    const buffer = fileBuf
-    let meta: sharp.Metadata
+  const IMPORT_MAX = 10 * 1024 * 1024
+
+  function isPrivateIp(ip: string): boolean {
+    if (ip.includes(':')) {
+      const low = ip.toLowerCase()
+      return (
+        low === '::1' ||
+        low === '::' ||
+        low.startsWith('fe80') ||
+        low.startsWith('fc') ||
+        low.startsWith('fd')
+      )
+    }
+    const o = ip.split('.').map(Number)
+    return (
+      o[0] === 0 ||
+      o[0] === 10 ||
+      o[0] === 127 ||
+      (o[0] === 100 && o[1] >= 64 && o[1] <= 127) ||
+      (o[0] === 169 && o[1] === 254) ||
+      (o[0] === 172 && o[1] >= 16 && o[1] <= 31) ||
+      (o[0] === 192 && o[1] === 168)
+    )
+  }
+
+  async function assertPublicHost(url: URL): Promise<boolean> {
     try {
-      meta = await sharp(buffer, { animated: false }).metadata()
+      const addrs = await lookup(url.hostname, { all: true })
+      if (addrs.length === 0) return false
+      return addrs.every((a) => !isPrivateIp(a.address))
     } catch {
-      return reply.code(400).send({ error: 'bad_image' })
+      return false
     }
-    if (!meta.width || !meta.height) return reply.code(400).send({ error: 'bad_image' })
+  }
 
-    const id = randomUUID()
-    const mediaPath = `${MEDIA_PREFIX}/pins/${id}.${allowed.ext}`
-    const thumbPath = `${MEDIA_PREFIX}/thumbs/${id}.webp`
+  // качает картинку по url, обходя редиректы вручную: каждый прыжок обязан
+  // вести на публичный хост — иначе import превратился бы в ssrf-ручку
+  async function fetchImageGuarded(rawUrl: string): Promise<{ buffer: Buffer; type: string } | { error: string }> {
+    let current = rawUrl
+    for (let hop = 0; hop < 3; hop++) {
+      let u: URL
+      try {
+        u = new URL(current)
+      } catch {
+        return { error: 'bad_url' }
+      }
+      if (u.protocol !== 'http:' && u.protocol !== 'https:') return { error: 'bad_url' }
+      if (!(await assertPublicHost(u))) return { error: 'bad_url' }
 
-    await writeFile(path.join(PIN_DIR, `${id}.${allowed.ext}`), buffer)
-    await sharp(buffer, { animated: false })
-      .resize({ width: THUMB_WIDTH, withoutEnlargement: true })
-      .webp({ quality: 80 })
-      .toFile(path.join(THUMB_DIR, `${id}.webp`))
-
-    let tags: { slug: string; label: string }[] = []
-    let isSensitive = true // ошибка модели = fail-safe: считаем взрослым
-    try {
-      const t0 = await tagImage(buffer)
-      tags = t0.tags
-      isSensitive = t0.sensitive
-      req.log.info({ rating: t0.rating, tagCount: t0.tags.length }, 'auto-tagged')
-    } catch (e) {
-      req.log.warn({ err: (e as Error).message }, 'tagger failed')
-    }
-
-    const pin = await prisma.pin.create({
-      data: {
-        id,
-        authorId: req.user.sub,
-        mediaPath,
-        thumbPath,
-        width: meta.width,
-        height: meta.height,
-        kind: allowed.kind,
-        title: titleRaw.trim().slice(0, 140) || null,
-        description: descriptionRaw.trim().slice(0, 500) || null,
-        isSensitive,
-        tags: {
-          create: tags.map((t) => ({
-            tag: {
-              connectOrCreate: {
-                where: { slug: t.slug },
-                create: { slug: t.slug, label: t.label },
-              },
-            },
-          })),
+      const res = await fetch(u, {
+        redirect: 'manual',
+        signal: AbortSignal.timeout(10_000),
+        headers: {
+          'user-agent': 'nsfwterest-import/1.0 (+https://nsfwterest.xyz)',
+          accept: 'image/*',
         },
-      },
-      include: {
-        author: { select: { id: true, username: true } },
-        _count: { select: { likes: true } },
-        tags: { include: { tag: true } },
-      },
-    })
+      })
+      if (res.status >= 300 && res.status < 400 && res.headers.get('location')) {
+        current = new URL(res.headers.get('location')!, u).toString()
+        continue
+      }
+      if (!res.ok) return { error: 'fetch_failed' }
+      const len = Number(res.headers.get('content-length') ?? 0)
+      if (len > IMPORT_MAX) return { error: 'too_large' }
+      const type = (res.headers.get('content-type') ?? '').split(';')[0].trim()
+      if (!ALLOWED.has(type)) return { error: 'unsupported_type' }
+      const buf = Buffer.from(await res.arrayBuffer())
+      if (buf.length > IMPORT_MAX) return { error: 'too_large' }
+      return { buffer: buf, type }
+    }
+    return { error: 'too_many_redirects' }
+  }
 
-    return reply.code(201).send({ pin: shapePin(pin) })
+  app.post('/pins/import', { preHandler: [app.authenticate, agedGuard] }, async (req, reply) => {
+    if (!rateLimit(`import:${req.user.sub}`, 15, 3_600_000))
+      return reply.code(429).send({ error: 'rate_limited' })
+
+    const body = (req.body ?? {}) as { url?: unknown; title?: unknown; description?: unknown }
+    const rawUrl = typeof body.url === 'string' ? body.url.trim() : ''
+    if (!rawUrl || rawUrl.length > 2000) return reply.code(400).send({ error: 'bad_url' })
+
+    const fetched = await fetchImageGuarded(rawUrl)
+    if ('error' in fetched) return reply.code(400).send({ error: fetched.error })
+
+    const result = await createPinFromBuffer(
+      fetched.buffer,
+      fetched.type,
+      req.user.sub,
+      {
+        title: typeof body.title === 'string' ? body.title : '',
+        description: typeof body.description === 'string' ? body.description : '',
+      },
+      req.log,
+    )
+    if ('error' in result) return reply.code(result.code).send({ error: result.error })
+    req.log.info({ host: new URL(rawUrl).hostname }, 'pin imported')
+    return reply.code(201).send({ pin: result.pin })
   })
 
   app.get('/pins/:id', { preHandler: [app.authenticate] }, async (req, reply) => {

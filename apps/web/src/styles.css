@@ -1210,3 +1210,23 @@ input:disabled {
 .dropzone { display: flex; flex-direction: column; gap: 8px; align-items: center; justify-content: center; }
 .dropzone__label { font-size: 12px; line-height: 1.5; text-align: center; }
 .dropzone__names { font-size: 10px; color: var(--muted); max-height: 64px; overflow: hidden; line-height: 1.6; }
+
+/* ---------- страница о сайте ---------- */
+
+.about__title { font-size: 18px; letter-spacing: 0.06em; margin: 0 0 10px; }
+.about__lead { font-size: 12px; line-height: 1.7; color: var(--muted); margin-bottom: 22px; }
+.about__head { font-size: 12px; letter-spacing: 0.08em; margin: 22px 0 8px; text-transform: uppercase; }
+.about__list { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.8; }
+.about__note { font-size: 11px; color: var(--muted); line-height: 1.7; margin: 8px 0 0; }
+.about__foot { font-size: 10px; color: var(--muted); margin-top: 26px; letter-spacing: 0.05em; }
+.about__back { display: inline-block; font-size: 11px; color: var(--muted); margin-bottom: 12px; }
+.about__back:hover { color: var(--accent); }
+
+.about {
+  min-height: 100vh;
+  padding: 48px 24px;
+  max-width: 860px;
+  margin: 0 auto;
+  box-sizing: border-box;
+}
+.about .landing__panel { padding: 40px; }

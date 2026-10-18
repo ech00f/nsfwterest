@@ -26,6 +26,7 @@ export function TopBar({
         + загрузить
       </button>
       <button className="btn btn--ghost" onClick={() => navigate('/boards')}>подборки</button>
+      <button className="btn btn--ghost" onClick={() => navigate('/about')}>о сайте</button>
       <button
         className={unread > 0 ? 'btn topbar__notifs' : 'btn btn--ghost topbar__notifs'}
         onClick={() => navigate('/notifications')}

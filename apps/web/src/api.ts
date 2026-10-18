@@ -53,6 +53,16 @@ export async function api<T>(path: string, opts: { method?: string; body?: unkno
   return data as T
 }
 
+export async function importPin(
+  url: string,
+  fields: { title: string; description: string },
+): Promise<{ pin: { id: string } }> {
+  return api<{ pin: { id: string } }>('/pins/import', {
+    method: 'POST',
+    body: { url, ...fields },
+  })
+}
+
 export async function uploadPin(
   file: File,
   fields: { title: string; description: string },

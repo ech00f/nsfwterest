@@ -8,6 +8,7 @@ export type Route =
   | { name: 'board'; id: string }
   | { name: 'search'; q: string; tag: string }
   | { name: 'notifications' }
+  | { name: 'about' }
 
 function computeRoute(hash: string): Route {
   const [pathPart, queryPart] = hash.replace(/^#\/?/, '').split('?')
@@ -18,6 +19,7 @@ function computeRoute(hash: string): Route {
   if (parts[0] === 'boards') return { name: 'boards' }
   if (parts[0] === 'board' && parts[1]) return { name: 'board', id: parts[1] }
   if (parts[0] === 'notifications') return { name: 'notifications' }
+  if (parts[0] === 'about') return { name: 'about' }
   if (parts[0] === 'search')
     return {
       name: 'search',
@@ -42,8 +44,16 @@ export function parseHash(): Route {
 }
 
 function subscribe(cb: () => void) {
+  // при заходе по прямой ссылке с #фрагментом react монтируется раньше, чем
+  // браузер применит фрагмент: hashchange не стреляет, слушаем load и popstate
   window.addEventListener('hashchange', cb)
-  return () => window.removeEventListener('hashchange', cb)
+  window.addEventListener('load', cb)
+  window.addEventListener('popstate', cb)
+  return () => {
+    window.removeEventListener('hashchange', cb)
+    window.removeEventListener('load', cb)
+    window.removeEventListener('popstate', cb)
+  }
 }
 
 export function useRoute(): Route {

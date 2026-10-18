@@ -1,5 +1,5 @@
 import { useRef, useState, type DragEvent, type FormEvent } from 'react'
-import { uploadPin, api, ApiError } from '../api'
+import { uploadPin, importPin, api, ApiError } from '../api'
 
 const errorText: Record<string, string> = {
   no_file: 'файлы не выбраны',
@@ -21,6 +21,7 @@ export function UploadModal({
   onUploaded: () => void
 }) {
   const [files, setFiles] = useState<File[]>([])
+  const [importUrl, setImportUrl] = useState('')
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
   const [dragOver, setDragOver] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -42,6 +43,25 @@ export function UploadModal({
     e.preventDefault()
     setDragOver(false)
     pick(e.dataTransfer.files)
+  }
+
+  async function submitImport(e: FormEvent) {
+    e.preventDefault()
+    if (!importUrl.trim()) return
+    setBusy(true)
+    setError(null)
+    const fd = new FormData(e.currentTarget as HTMLFormElement)
+    try {
+      await importPin(importUrl.trim(), {
+        title: String(fd.get('title') ?? ''),
+        description: String(fd.get('description') ?? ''),
+      })
+      onUploaded()
+    } catch (err) {
+      const code = err instanceof ApiError ? err.code : 'error'
+      setError(errorText[code] ?? errorText.error)
+      setBusy(false)
+    }
   }
 
   async function submit(e: FormEvent) {
@@ -103,7 +123,20 @@ export function UploadModal({
           </button>
         </div>
 
-        <form className="form" onSubmit={submit}>
+        <form className="form" onSubmit={importUrl.trim() ? submitImport : submit}>
+          <label className="field">
+            <span className="mono field__label">
+              импорт по ссылке [прямая ссылка на картинку: imgur, pixhost, реддит…]
+            </span>
+            <input
+              className="input"
+              placeholder="https://…"
+              value={importUrl}
+              maxLength={2000}
+              onChange={(e) => setImportUrl(e.target.value)}
+            />
+          </label>
+
           <div
             className={dragOver ? 'dropzone dropzone--over' : 'dropzone'}
             onDragOver={(e) => {
@@ -160,12 +193,14 @@ export function UploadModal({
 
           {error && <p className="mono form__error">{error}</p>}
 
-          <button className="btn btn--primary btn--wide" disabled={busy || files.length === 0}>
+          <button className="btn btn--primary btn--wide" disabled={busy || (files.length === 0 && !importUrl.trim())}>
             {busy
               ? `загрузка ${progress ? `${progress.done}/${progress.total}…` : '…'}`
-              : files.length > 1
-                ? `опубликовать пачку [${files.length}]`
-                : 'опубликовать'}
+              : importUrl.trim()
+                ? 'импортировать по ссылке'
+                : files.length > 1
+                  ? `опубликовать пачку [${files.length}]`
+                  : 'опубликовать'}
           </button>
         </form>
       </div>
