@@ -1253,3 +1253,38 @@ input:disabled {
 .pin:hover .pin__report { opacity: 1; }
 .pin__report:hover { color: var(--accent); border-color: var(--accent); }
 .pin__report--confirm { opacity: 1; color: var(--accent); border-color: var(--accent); }
+
+/* ---------- видная кнопка жалобы на странице пина ---------- */
+
+.reportbtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 16px;
+  border: 1px solid var(--accent);
+  color: var(--accent);
+  background: transparent;
+  font-family: inherit;
+  font-size: 13px;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  border-radius: 6px;
+  transition: background 130ms ease, color 130ms ease, transform 80ms ease;
+}
+.reportbtn:hover { background: var(--accent); color: var(--accent-ink); }
+.reportbtn:active { transform: translateY(1px); }
+.reportbtn--confirm {
+  background: var(--accent);
+  color: var(--accent-ink);
+  animation: reportbtn-pulse 0.9s ease infinite;
+}
+.reportbtn--done {
+  border-color: var(--line-strong);
+  color: var(--muted);
+  background: transparent;
+  cursor: default;
+}
+@keyframes reportbtn-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent); }
+  50% { box-shadow: 0 0 0 6px transparent; }
+}

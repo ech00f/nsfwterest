@@ -33,6 +33,7 @@ export function Closeup({ id, user }: { id: string; user: PublicUser }) {
   const [replyTo, setReplyTo] = useState<Comment | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [reported, setReported] = useState(false)
+  const [confirmStage, setConfirmStage] = useState<'idle' | 'confirm'>('idle')
   const [similar, setSimilar] = useState<Pin[]>([])
 
   useEffect(() => {
@@ -113,8 +114,14 @@ export function Closeup({ id, user }: { id: string; user: PublicUser }) {
 
   async function report() {
     if (!pin || reported) return
+    if (confirmStage !== 'confirm') {
+      setConfirmStage('confirm')
+      setTimeout(() => setConfirmStage((st) => (st === 'confirm' ? 'idle' : st)), 2500)
+      return
+    }
     try {
       await api(`/pins/${pin.id}/report`, { method: 'POST', body: { reason: '' } })
+      setConfirmStage('idle')
       setReported(true)
       setError(null)
     } catch (err) {
@@ -216,11 +223,24 @@ export function Closeup({ id, user }: { id: string; user: PublicUser }) {
             </button>
             {!mine && (
               <button
-                className="btn btn--ghost closeup__report"
+                className={
+                  reported
+                    ? 'reportbtn reportbtn--done'
+                    : confirmStage === 'confirm'
+                      ? 'reportbtn reportbtn--confirm'
+                      : 'reportbtn'
+                }
                 onClick={report}
                 disabled={reported}
+                title="нарушение правил — бот модератора увидит мгновенно"
               >
-                {reported ? 'жалоба отправлена' : 'пожаловаться'}
+                <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+                  <path
+                    fill="currentColor"
+                    d="M5 2v20H3V2h2zm2 .5c2.5 1.2 5 1.2 7.5 0 2-1 4-1 6.5.5v11c-2.5-1.5-4.5-1.5-6.5-.5-2.5 1.2-5 1.2-7.5 0v-11z"
+                  />
+                </svg>
+                {reported ? 'жалоба отправлена' : confirmStage === 'confirm' ? 'точно жалуемся?' : 'пожаловаться'}
               </button>
             )}
           </div>
