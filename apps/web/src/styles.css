@@ -1252,7 +1252,14 @@ input:disabled {
 }
 .pin:hover .pin__report { opacity: 1; }
 .pin__report:hover { color: var(--accent); border-color: var(--accent); }
-.pin__report--confirm { opacity: 1; color: var(--accent); border-color: var(--accent); }
+.pin__report--confirm {
+  opacity: 1;
+  color: var(--accent);
+  border-color: var(--accent);
+  width: auto;
+  padding: 0 8px;
+  white-space: nowrap;
+}
 
 /* ---------- видная кнопка жалобы на странице пина ---------- */
 
@@ -1287,4 +1294,11 @@ input:disabled {
 @keyframes reportbtn-pulse {
   0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent); }
   50% { box-shadow: 0 0 0 6px transparent; }
+}
+
+.reportbtn--own {
+  border-color: var(--line-strong);
+  color: var(--muted);
+  cursor: default;
+  opacity: 0.6;
 }

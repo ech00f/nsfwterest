@@ -221,28 +221,28 @@ export function Closeup({ id, user }: { id: string; user: PublicUser }) {
             <button className="btn" onClick={repin} disabled={repinned || mine}>
               {repinned ? 'репинут' : 'репин'}
             </button>
-            {!mine && (
-              <button
-                className={
-                  reported
+            <button
+              className={
+                mine
+                  ? 'reportbtn reportbtn--own'
+                  : reported
                     ? 'reportbtn reportbtn--done'
                     : confirmStage === 'confirm'
                       ? 'reportbtn reportbtn--confirm'
                       : 'reportbtn'
-                }
-                onClick={report}
-                disabled={reported}
-                title="нарушение правил — бот модератора увидит мгновенно"
-              >
+              }
+              onClick={report}
+              disabled={reported || mine}
+              title={mine ? 'это ваш пин — пожаловаться нельзя' : 'нарушение правил — бот модератора увидит мгновенно'}
+            >
                 <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
                   <path
                     fill="currentColor"
                     d="M5 2v20H3V2h2zm2 .5c2.5 1.2 5 1.2 7.5 0 2-1 4-1 6.5.5v11c-2.5-1.5-4.5-1.5-6.5-.5-2.5 1.2-5 1.2-7.5 0v-11z"
                   />
                 </svg>
-                {reported ? 'жалоба отправлена' : confirmStage === 'confirm' ? 'точно жалуемся?' : 'пожаловаться'}
-              </button>
-            )}
+              {mine ? 'ваш пин' : reported ? 'жалоба отправлена' : confirmStage === 'confirm' ? 'точно жалуемся?' : 'пожаловаться'}
+            </button>
           </div>
 
           {pin.title && <h2 className="closeup__title">{pin.title}</h2>}
