@@ -126,7 +126,7 @@ export function UploadModal({
         <form className="form" onSubmit={importUrl.trim() ? submitImport : submit}>
           <label className="field">
             <span className="mono field__label">
-              импорт по ссылке [прямая ссылка на картинку: imgur, pixhost, реддит…]
+              импорт по ссылке [картинка или страница: reddit, imgur, pixhost — вытащим сами]
             </span>
             <input
               className="input"

@@ -314,6 +314,11 @@ async function createPinFromBuffer(
         return { error: 'bad_url' }
       }
       if (u.protocol !== 'http:' && u.protocol !== 'https:') return { error: 'bad_url' }
+      // reddit.com/media?url=<прямая ссылка> — распаковать параметр
+      if ((u.hostname === 'reddit.com' || u.hostname === 'www.reddit.com') && u.pathname === '/media' && u.searchParams.get('url')) {
+        current = u.searchParams.get('url')!
+        continue
+      }
       if (!(await assertPublicHost(u))) return { error: 'bad_url' }
 
       const res = await fetch(u, {
@@ -332,10 +337,25 @@ async function createPinFromBuffer(
       const len = Number(res.headers.get('content-length') ?? 0)
       if (len > IMPORT_MAX) return { error: 'too_large' }
       const type = (res.headers.get('content-type') ?? '').split(';')[0].trim()
-      if (!ALLOWED.has(type)) return { error: 'unsupported_type' }
-      const buf = Buffer.from(await res.arrayBuffer())
-      if (buf.length > IMPORT_MAX) return { error: 'too_large' }
-      return { buffer: buf, type }
+      if (ALLOWED.has(type)) {
+        const buf = Buffer.from(await res.arrayBuffer())
+        if (buf.length > IMPORT_MAX) return { error: 'too_large' }
+        return { buffer: buf, type }
+      }
+      // страница вместо картинки: reddit /media, imgur без расширения, посты.
+      // вытаскиваем og:image и качаем уже её — один уровень вложенности.
+      if (!/html|xml/.test(type)) return { error: 'unsupported_type' }
+      if (len > 1024 * 1024 || (len === 0 && hop === 2)) return { error: 'unsupported_type' }
+      const html = (await res.text()).slice(0, 1024 * 1024)
+      const og = html.match(/<meta[^>]+property=["']og:image(?::secure_url)?["'][^>]*>/i)
+        ?? html.match(/<meta[^>]+name=["']twitter:image(?::src)?["'][^>]*>/i)
+      if (!og) return { error: 'unsupported_type' }
+      const src = og[0].match(/content=["']([^"']+)["']/i)?.[1]
+      if (!src) return { error: 'unsupported_type' }
+      const ogUrl = new URL(src, u).toString()
+      if (ogUrl === rawUrl || ogUrl === current) return { error: 'unsupported_type' }
+      current = ogUrl
+      continue
     }
     return { error: 'too_many_redirects' }
   }
@@ -521,6 +541,7 @@ async function createPinFromBuffer(
 
     const pin = await prisma.pin.findUnique({ where: { id } })
     if (!pin) return reply.code(404).send({ error: 'not_found' })
+    if (pin.authorId === req.user.sub) return reply.code(400).send({ error: 'cant_report_own' })
 
     try {
       await prisma.report.create({ data: { pinId: id, userId: req.user.sub, reason } })

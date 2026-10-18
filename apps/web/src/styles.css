@@ -1230,3 +1230,26 @@ input:disabled {
   box-sizing: border-box;
 }
 .about .landing__panel { padding: 40px; }
+
+/* ---------- жалоба с карточки ---------- */
+
+.pin { position: relative; }
+.pin__report {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--bg) 65%, transparent);
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  border-radius: 4px;
+  opacity: 0;
+  transition: opacity 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+.pin:hover .pin__report { opacity: 1; }
+.pin__report:hover { color: var(--accent); border-color: var(--accent); }
+.pin__report--confirm { opacity: 1; color: var(--accent); border-color: var(--accent); }

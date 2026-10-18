@@ -1,8 +1,27 @@
 import { useState } from 'react'
 import type { Pin } from '@nsfwterest/shared'
+import { api, ApiError } from '../api'
 
 export function PinCard({ pin, safeMode, index }: { pin: Pin; safeMode: boolean; index: number }) {
   const [revealed, setRevealed] = useState(false)
+  const [reportStage, setReportStage] = useState<'idle' | 'confirm' | 'done'>('idle')
+
+  async function reportPin(e: React.MouseEvent) {
+    e.preventDefault()
+    e.stopPropagation()
+    if (reportStage === 'done') return
+    if (reportStage === 'idle') {
+      setReportStage('confirm')
+      setTimeout(() => setReportStage((st) => (st === 'confirm' ? 'idle' : st)), 2500)
+      return
+    }
+    try {
+      await api(`/pins/${pin.id}/report`, { method: 'POST', body: { reason: '' } })
+      setReportStage('done')
+    } catch (err) {
+      setReportStage(err instanceof ApiError && err.code === 'already_reported' ? 'done' : 'idle')
+    }
+  }
   const hidden = pin.isSensitive && safeMode && !revealed
   const ratio = pin.width && pin.height ? pin.width / pin.height : 3 / 4
 
@@ -24,6 +43,13 @@ export function PinCard({ pin, safeMode, index }: { pin: Pin; safeMode: boolean;
           )}
         </div>
       </a>
+      <button
+        className={reportStage === 'confirm' ? 'pin__report pin__report--confirm' : 'pin__report'}
+        title="пожаловаться"
+        onClick={reportPin}
+      >
+        {reportStage === 'confirm' ? 'точно?' : reportStage === 'done' ? '✓' : '!'}
+      </button>
       <figcaption className="pin__meta">
         {pin.title && <span className="pin__title">{pin.title}</span>}
         <span className="mono pin__sub">
