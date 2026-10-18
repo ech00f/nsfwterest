@@ -5,6 +5,7 @@ import { navigate } from '../router'
 import { BoardPicker } from '../components/BoardPicker'
 import { Avatar } from '../components/Avatar'
 import { PinCard } from '../components/PinCard'
+import { Masonry, pinCardHeight } from '../components/Masonry'
 
 interface Comment {
   id: string
@@ -334,11 +335,9 @@ export function Closeup({ id, user }: { id: string; user: PublicUser }) {
           {similar.length > 0 && (
             <section className="closeup__similar">
               <p className="mono comments__head">похожие</p>
-              <div className="masonry masonry--dense">
-                {similar.slice(0, 8).map((p, i) => (
-                  <PinCard key={p.id} pin={p} safeMode={false} index={i} />
-                ))}
-              </div>
+              <Masonry items={similar.slice(0, 8)} itemHeight={(p) => pinCardHeight(p as Pin)} dense>
+                {(p, i) => <PinCard key={(p as Pin).id} pin={p as Pin} safeMode={false} index={i} />}
+              </Masonry>
             </section>
           )}
         </div>

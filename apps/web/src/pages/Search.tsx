@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../api'
 import type { FeedResponse, Pin } from '@nsfwterest/shared'
 import { PinCard } from '../components/PinCard'
+import { Masonry, pinCardHeight } from '../components/Masonry'
 
 type Sort = 'fresh' | 'popular'
 
@@ -101,11 +102,9 @@ export function Search({
         {nothing ? (
           <EmptySearch />
         ) : pins.length > 0 ? (
-          <div className="masonry">
-            {pins.map((p, i) => (
-              <PinCard key={p.id} pin={p} safeMode={safeMode} index={i} />
-            ))}
-          </div>
+          <Masonry items={pins} itemHeight={(p) => pinCardHeight(p as Pin)}>
+            {(p, i) => <PinCard key={(p as Pin).id} pin={p as Pin} safeMode={safeMode} index={i} />}
+          </Masonry>
         ) : loading ? (
           <p className="mono profile__empty">ищем…</p>
         ) : (

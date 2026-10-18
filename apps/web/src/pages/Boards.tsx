@@ -3,6 +3,7 @@ import { api } from '../api'
 import type { FeedResponse, Pin } from '@nsfwterest/shared'
 import { navigate } from '../router'
 import { PinCard } from '../components/PinCard'
+import { Masonry, pinCardHeight } from '../components/Masonry'
 
 interface BoardSummary {
   id: string
@@ -95,11 +96,9 @@ export function Boards() {
       <section className="boards-saved">
         <p className="mono profile__section-title">сохранённые</p>
         {saved.length > 0 ? (
-          <div className="masonry">
-            {saved.map((p, i) => (
-              <PinCard key={p.id} pin={p} safeMode={false} index={i} />
-            ))}
-          </div>
+          <Masonry items={saved} itemHeight={(p) => pinCardHeight(p as Pin)}>
+            {(p, i) => <PinCard key={(p as Pin).id} pin={p as Pin} safeMode={false} index={i} />}
+          </Masonry>
         ) : (
           <p className="mono profile__empty">ничего не сохранено — жми «сохранить» на пине</p>
         )}
@@ -156,20 +155,20 @@ export function BoardDetail({ id }: { id: string }) {
       </header>
 
       {data.pins.length > 0 ? (
-        <div className="masonry">
-          {data.pins.map((p, i) => (
-            <div key={p.id} className="board-pin">
-              <PinCard pin={p} safeMode={false} index={i} />
+        <Masonry items={data.pins} itemHeight={(p) => pinCardHeight(p as Pin)}>
+          {(p, i) => (
+            <div key={(p as Pin).id} className="board-pin">
+              <PinCard pin={p as Pin} safeMode={false} index={i} />
               {data.board.isOwner && (
-                <button className="btn btn--ghost board-pin__remove" onClick={() => removePin(p.id)}>
+                <button className="btn btn--ghost board-pin__remove" onClick={() => removePin((p as Pin).id)}>
                   убрать из подборки
                 </button>
               )}
             </div>
-          ))}
-        </div>
+          )}
+        </Masonry>
       ) : (
-        <p className="mono profile__empty">в подборкуе пока пусто</p>
+        <p className="mono profile__empty">в подборке пока пусто</p>
       )}
     </div>
   )

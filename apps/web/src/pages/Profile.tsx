@@ -3,6 +3,7 @@ import { api } from '../api'
 import type { FeedResponse, Pin } from '@nsfwterest/shared'
 import { navigate } from '../router'
 import { PinCard } from '../components/PinCard'
+import { Masonry, pinCardHeight } from '../components/Masonry'
 
 interface ProfileData {
   user: { id: string; username: string; createdAt: string; bio: string | null }
@@ -110,11 +111,9 @@ export function Profile({ username }: { username: string }) {
       <section>
         <p className="mono profile__section-title">пины</p>
         {pins.length > 0 ? (
-          <div className="masonry">
-            {pins.map((p, i) => (
-              <PinCard key={p.id} pin={p} safeMode={false} index={i} />
-            ))}
-          </div>
+          <Masonry items={pins} itemHeight={(p) => pinCardHeight(p as Pin)}>
+            {(p, i) => <PinCard key={(p as Pin).id} pin={p as Pin} safeMode={false} index={i} />}
+          </Masonry>
         ) : (
           <p className="mono profile__empty">пинов нет</p>
         )}

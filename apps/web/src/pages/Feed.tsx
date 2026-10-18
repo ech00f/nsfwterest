@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../api'
 import type { FeedResponse, Pin } from '@nsfwterest/shared'
 import { PinCard } from '../components/PinCard'
+import { Masonry, pinCardHeight } from '../components/Masonry'
 
 type Tab = 'fresh' | 'popular' | 'following'
 
@@ -75,11 +76,9 @@ export function Feed({
 
       <main className="grid-area">
         {pins.length > 0 ? (
-          <div className="masonry">
-            {pins.map((p, i) => (
-              <PinCard key={p.id} pin={p} safeMode={safeMode} index={i} />
-            ))}
-          </div>
+          <Masonry items={pins} itemHeight={(p) => pinCardHeight(p as Pin)}>
+            {(p, i) => <PinCard key={(p as Pin).id} pin={p as Pin} safeMode={safeMode} index={i} />}
+          </Masonry>
         ) : loading ? (
           <div className="empty">
             <p className="mono">загрузка…</p>
