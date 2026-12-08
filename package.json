@@ -9,14 +9,6 @@
     "seed": "pnpm --filter api exec tsx scripts/seed.ts",
     "start": "pnpm --filter api start"
   },
-  "pnpm": {
-    "onlyBuiltDependencies": [
-      "@prisma/client",
-      "@prisma/engines",
-      "esbuild",
-      "prisma"
-    ]
-  },
   "devDependencies": {
     "puppeteer-core": "^25.13.0"
   }
