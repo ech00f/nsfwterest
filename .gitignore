@@ -5,3 +5,4 @@ storage
 *.log
 *.tsbuildinfo
 pgsock/
+apps/api/seed-users.json
